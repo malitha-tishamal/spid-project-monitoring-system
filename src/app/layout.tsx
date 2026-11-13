@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Sans, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { AuthToasts } from '@/components/auth/AuthToasts';
+import { Toaster } from '@/components/ui/Toaster';
 import './globals.css';
 
 const heading = Space_Grotesk({
@@ -43,7 +45,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${heading.variable} ${body.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Suspense fallback={null}>
+          <AuthToasts />
+        </Suspense>
+        <Toaster />
+      </body>
     </html>
   );
 }

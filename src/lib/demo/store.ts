@@ -1,0 +1,288 @@
+import 'server-only';
+import type { Role } from '@/lib/auth/roles';
+import { MAX_FAILED_ATTEMPTS } from '@/lib/auth/config';
+import { DEMO_ACCOUNTS, type SeedAccount } from '@/lib/auth/demo-accounts';
+import type { AccountStatus } from '@/lib/auth/status';
+
+export type DemoProfile = {
+  id: string;
+  email: string;
+  password: string;
+  fullName: string;
+  role: Role;
+  designation: string;
+  division: string;
+  status: AccountStatus;
+  failedAttempts: number;
+  lastFailedAt: string | null;
+  blockedAt: string | null;
+  blockedReason: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+};
+
+export const AUDIT_EVENTS = [
+  'login_success',
+  'login_failed',
+  'account_blocked',
+  'account_approved',
+  'account_rejected',
+  'account_unblocked',
+  'password_reset_requested',
+  'password_changed',
+  'session_expired',
+  'logout',
+] as const;
+
+export type AuditEvent = (typeof AUDIT_EVENTS)[number];
+
+export type DemoAuditEntry = {
+  id: string;
+  userId: string | null;
+  email: string;
+  event: AuditEvent;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: string;
+};
+
+type DemoState = {
+  profiles: DemoProfile[];
+  audit: DemoAuditEntry[];
+};
+
+const globalStore = globalThis as unknown as { __spipmsDemoState?: DemoState };
+
+function iso(offsetMinutes = 0): string {
+  return new Date(Date.now() - offsetMinutes * 60_000).toISOString();
+}
+
+function fromSeed(seed: SeedAccount, index: number): DemoProfile {
+  return {
+    id: seed.id,
+    email: seed.email,
+    password: seed.password,
+    fullName: seed.fullName,
+    role: seed.role,
+    designation: seed.designation,
+    division: seed.division,
+    status: seed.status,
+    failedAttempts: 0,
+    lastFailedAt: null,
+    blockedAt: seed.status === 'blocked' ? iso(95) : null,
+    blockedReason: seed.blockedReason ?? null,
+    approvedBy: seed.status === 'active' ? 'demo-admin' : null,
+    approvedAt: seed.status === 'active' ? iso(60 * 24 * 30 + index) : null,
+    lastLoginAt: seed.status === 'active' ? iso(120 + index * 7) : null,
+    createdAt: iso(60 * 24 * (45 + index)),
+  };
+}
+
+function seedState(): DemoState {
+  const profiles = DEMO_ACCOUNTS.map(fromSeed);
+  return {
+    profiles,
+    audit: [
+      {
+        id: 'seed-audit-1',
+        userId: 'demo-admin',
+        email: 'jayasuriya@spid.gov.lk',
+        event: 'login_success',
+        ip: '10.24.8.14',
+        userAgent: 'Departmental workstation',
+        createdAt: iso(18),
+      },
+      {
+        id: 'seed-audit-2',
+        userId: 'demo-officer',
+        email: 'nimal.fernando@spid.gov.lk',
+        event: 'account_approved',
+        ip: '10.24.8.14',
+        userAgent: 'Departmental workstation',
+        createdAt: iso(60 * 26),
+      },
+      {
+        id: 'seed-audit-3',
+        userId: 'demo-blocked',
+        email: 'ruwan.jayawardena@spid.gov.lk',
+        event: 'account_blocked',
+        ip: '10.24.11.72',
+        userAgent: 'Chrome 131 · Windows',
+        createdAt: iso(95),
+      },
+      {
+        id: 'seed-audit-4',
+        userId: null,
+        email: 'unknown@spid.gov.lk',
+        event: 'login_failed',
+        ip: '10.24.11.72',
+        userAgent: 'Chrome 131 · Windows',
+        createdAt: iso(96),
+      },
+    ],
+  };
+}
+
+function state(): DemoState {
+  if (!globalStore.__spipmsDemoState) globalStore.__spipmsDemoState = seedState();
+  return globalStore.__spipmsDemoState;
+}
+
+function normalize(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+let counter = 0;
+function id(prefix: string): string {
+  counter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${counter}`;
+}
+
+export function listProfiles(): DemoProfile[] {
+  return [...state().profiles];
+}
+
+export function findProfileByEmail(email: string): DemoProfile | undefined {
+  return state().profiles.find((profile) => profile.email === normalize(email));
+}
+
+export function findProfileById(profileId: string): DemoProfile | undefined {
+  return state().profiles.find((profile) => profile.id === profileId);
+}
+
+export function registerProfile(input: {
+  fullName: string;
+  email: string;
+  password: string;
+  designation: string;
+  division: string;
+}): DemoProfile {
+  const profiles = state().profiles;
+  const profile: DemoProfile = {
+    id: id('demo-reg'),
+    email: normalize(input.email),
+    password: input.password,
+    fullName: input.fullName,
+    role: 'technical_officer',
+    designation: `${input.designation} — ${input.division}`,
+    division: input.division,
+    status: 'pending',
+    failedAttempts: 0,
+    lastFailedAt: null,
+    blockedAt: null,
+    blockedReason: null,
+    approvedBy: null,
+    approvedAt: null,
+    lastLoginAt: null,
+    createdAt: new Date().toISOString(),
+  };
+  profiles.unshift(profile);
+  return profile;
+}
+
+export function markLogin(profile: DemoProfile): void {
+  profile.lastLoginAt = new Date().toISOString();
+  profile.failedAttempts = 0;
+  profile.lastFailedAt = null;
+}
+
+export function registerFailedLogin(email: string): {
+  profile: DemoProfile | undefined;
+  attempts: number;
+  blocked: boolean;
+} {
+  const profile = findProfileByEmail(email);
+  if (!profile) return { profile: undefined, attempts: 0, blocked: false };
+
+  profile.failedAttempts += 1;
+  profile.lastFailedAt = new Date().toISOString();
+  const blocked = profile.failedAttempts >= MAX_FAILED_ATTEMPTS;
+  if (blocked) {
+    profile.status = 'blocked';
+    profile.blockedAt = new Date().toISOString();
+    profile.blockedReason = 'Too many failed sign-in attempts';
+  }
+  return { profile, attempts: profile.failedAttempts, blocked };
+}
+
+export function approveProfile(
+  profileId: string,
+  options: { adminId: string; role?: Role; division?: string },
+): DemoProfile | undefined {
+  const profile = findProfileById(profileId);
+  if (!profile) return undefined;
+  profile.status = 'active';
+  profile.failedAttempts = 0;
+  profile.lastFailedAt = null;
+  profile.blockedAt = null;
+  profile.blockedReason = null;
+  profile.approvedBy = options.adminId;
+  profile.approvedAt = new Date().toISOString();
+  if (options.role) profile.role = options.role;
+  if (options.division) {
+    profile.division = options.division;
+    const base = profile.designation.split(' — ')[0] ?? profile.designation;
+    profile.designation = `${base} — ${options.division}`;
+  }
+  return profile;
+}
+
+export function rejectProfile(profileId: string, adminId: string): DemoProfile | undefined {
+  const profile = findProfileById(profileId);
+  if (!profile) return undefined;
+  profile.status = 'rejected';
+  profile.approvedBy = adminId;
+  profile.approvedAt = new Date().toISOString();
+  return profile;
+}
+
+export function deactivateProfile(profileId: string): DemoProfile | undefined {
+  const profile = findProfileById(profileId);
+  if (!profile) return undefined;
+  profile.status = 'deactivated';
+  return profile;
+}
+
+export function reactivateProfile(profileId: string, adminId: string): DemoProfile | undefined {
+  return approveProfile(profileId, { adminId });
+}
+
+export function changeProfileRole(profileId: string, role: Role): DemoProfile | undefined {
+  const profile = findProfileById(profileId);
+  if (!profile) return undefined;
+  profile.role = role;
+  return profile;
+}
+
+export function countActiveAdmins(): number {
+  return state().profiles.filter(
+    (profile) => profile.role === 'admin' && profile.status === 'active',
+  ).length;
+}
+
+export function recordAudit(
+  event: AuditEvent,
+  entry: {
+    userId?: string | null;
+    email: string;
+    ip?: string | null;
+    userAgent?: string | null;
+  },
+): void {
+  state().audit.unshift({
+    id: id('audit'),
+    userId: entry.userId ?? null,
+    email: normalize(entry.email),
+    event,
+    ip: entry.ip ?? null,
+    userAgent: entry.userAgent ?? null,
+    createdAt: new Date().toISOString(),
+  });
+  state().audit = state().audit.slice(0, 250);
+}
+
+export function listAudit(): DemoAuditEntry[] {
+  return [...state().audit];
+}

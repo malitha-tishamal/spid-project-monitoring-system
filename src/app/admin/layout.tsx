@@ -1,0 +1,26 @@
+import { redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { PortalShell } from '@/components/portal/PortalShell';
+import { ROLE_HOME } from '@/lib/auth/roles';
+import { getSessionUser } from '@/lib/auth/session';
+
+export const dynamic = 'force-dynamic';
+
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  const user = await getSessionUser();
+
+  if (!user) redirect('/login');
+  if (user.role !== 'admin') redirect(ROLE_HOME[user.role]);
+
+  const dateLabel = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date());
+
+  return (
+    <PortalShell user={user} dateLabel={dateLabel}>
+      {children}
+    </PortalShell>
+  );
+}
