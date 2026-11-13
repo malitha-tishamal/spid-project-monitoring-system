@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Role } from '@/lib/auth/roles';
+import { isAdminRole, ROLE_LABEL, type Role } from '@/lib/auth/roles';
 import { MAX_FAILED_ATTEMPTS } from '@/lib/auth/config';
 import { DEMO_ACCOUNTS, type SeedAccount } from '@/lib/auth/demo-accounts';
 import type { AccountStatus } from '@/lib/auth/status';
@@ -11,7 +11,8 @@ export type DemoProfile = {
   fullName: string;
   role: Role;
   designation: string;
-  division: string;
+  district: string;
+  phone: string;
   status: AccountStatus;
   failedAttempts: number;
   lastFailedAt: string | null;
@@ -67,7 +68,8 @@ function fromSeed(seed: SeedAccount, index: number): DemoProfile {
     fullName: seed.fullName,
     role: seed.role,
     designation: seed.designation,
-    division: seed.division,
+    district: seed.district,
+    phone: seed.phone,
     status: seed.status,
     failedAttempts: 0,
     lastFailedAt: null,
@@ -156,18 +158,23 @@ export function registerProfile(input: {
   fullName: string;
   email: string;
   password: string;
-  designation: string;
-  division: string;
+  phone: string;
+  role: Role;
+  district?: string;
 }): DemoProfile {
   const profiles = state().profiles;
+  const district = input.role === 'provincial_director' ? '' : (input.district ?? '');
   const profile: DemoProfile = {
     id: id('demo-reg'),
     email: normalize(input.email),
     password: input.password,
     fullName: input.fullName,
-    role: 'technical_officer',
-    designation: `${input.designation} — ${input.division}`,
-    division: input.division,
+    role: input.role,
+    designation: district
+      ? `${ROLE_LABEL[input.role]} — ${district}`
+      : ROLE_LABEL[input.role],
+    district,
+    phone: input.phone,
     status: 'pending',
     failedAttempts: 0,
     lastFailedAt: null,
@@ -209,7 +216,7 @@ export function registerFailedLogin(email: string): {
 
 export function approveProfile(
   profileId: string,
-  options: { adminId: string; role?: Role; division?: string },
+  options: { adminId: string; role?: Role; district?: string },
 ): DemoProfile | undefined {
   const profile = findProfileById(profileId);
   if (!profile) return undefined;
@@ -221,10 +228,11 @@ export function approveProfile(
   profile.approvedBy = options.adminId;
   profile.approvedAt = new Date().toISOString();
   if (options.role) profile.role = options.role;
-  if (options.division) {
-    profile.division = options.division;
-    const base = profile.designation.split(' — ')[0] ?? profile.designation;
-    profile.designation = `${base} — ${options.division}`;
+  if (options.district !== undefined) {
+    profile.district = profile.role === 'provincial_director' ? '' : options.district;
+    profile.designation = profile.district
+      ? `${ROLE_LABEL[profile.role]} — ${profile.district}`
+      : ROLE_LABEL[profile.role];
   }
   return profile;
 }
@@ -249,16 +257,28 @@ export function reactivateProfile(profileId: string, adminId: string): DemoProfi
   return approveProfile(profileId, { adminId });
 }
 
-export function changeProfileRole(profileId: string, role: Role): DemoProfile | undefined {
+export function changeProfileRole(
+  profileId: string,
+  role: Role,
+  district?: string,
+): DemoProfile | undefined {
   const profile = findProfileById(profileId);
   if (!profile) return undefined;
   profile.role = role;
+  if (role === 'provincial_director') {
+    profile.district = '';
+  } else if (district) {
+    profile.district = district;
+  }
+  profile.designation = profile.district
+    ? `${ROLE_LABEL[role]} — ${profile.district}`
+    : ROLE_LABEL[role];
   return profile;
 }
 
 export function countActiveAdmins(): number {
   return state().profiles.filter(
-    (profile) => profile.role === 'admin' && profile.status === 'active',
+    (profile) => isAdminRole(profile.role) && profile.status === 'active',
   ).length;
 }
 

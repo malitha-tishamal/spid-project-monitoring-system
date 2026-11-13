@@ -16,10 +16,7 @@ import { SubmitButton } from './SubmitButton';
 
 const QUERY_ERRORS: Record<string, string> = {
   link: 'That sign-in link is invalid or has expired. Sign in again.',
-  'no-role': messages.accountNoRole,
   auth: 'Authentication failed. Sign in again.',
-  blocked: messages.accountBlockedAfterAttempts,
-  inactive: messages.accountInactive,
 };
 
 const REMEMBERED_EMAIL_KEY = 'spipms_remembered_email';
@@ -91,7 +88,7 @@ export function LoginForm({ next, errorCode }: LoginFormProps) {
         <div
           role="alert"
           aria-live="polite"
-          className="mb-5 flex items-start gap-2.5 border-l-2 border-danger-600 bg-danger-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-danger-700"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-[11.5px] leading-relaxed text-danger-700"
         >
           <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
           <span>{serverError}</span>
@@ -140,19 +137,21 @@ export function LoginForm({ next, errorCode }: LoginFormProps) {
 
         <div className="flex items-center justify-between gap-3 pt-1">
           <label className="flex cursor-pointer select-none items-center gap-2">
-            <input type="checkbox" className="peer sr-only" {...register('remember')} />
+            <input type="checkbox" className="peer sr-only" {...register('rememberEmail')} />
             <span
               aria-hidden="true"
               className={cn(
-                'flex h-3.5 w-3.5 items-center justify-center border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-tertiary-400 peer-focus-visible:ring-offset-1',
-                remember
+                'flex h-4 w-4 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary-400 peer-focus-visible:ring-offset-1',
+                rememberEmail
                   ? 'border-primary-600 bg-primary-600 text-white'
                   : 'border-neutral-300 bg-white',
               )}
             >
-              {remember ? <Check className="h-2.5 w-2.5" strokeWidth={3.5} /> : null}
+              {rememberEmail ? <Check className="h-2.5 w-2.5" strokeWidth={3.5} /> : null}
             </span>
-            <span className="text-[11.5px] text-neutral-600">Remember official device</span>
+            <span className="text-[11.5px] text-neutral-600">
+              Remember official email on this device
+            </span>
           </label>
 
           <Link
@@ -164,13 +163,18 @@ export function LoginForm({ next, errorCode }: LoginFormProps) {
         </div>
 
         <div className="pt-2">
-          <SubmitButton pending={pending}>Sign In to SPID Portal</SubmitButton>
+          <SubmitButton pending={pending}>Sign In</SubmitButton>
         </div>
       </form>
 
-      <p className="mt-6 border-t border-portal-line pt-4 font-mono text-[9px] uppercase leading-[1.8] tracking-[0.08em] text-neutral-400">
-        Access is issued by the Provincial Director&apos;s Office. Accounts are
-        not self-registered.
+      <p className="mt-6 border-t border-portal-line pt-5 text-center text-[11.5px] text-neutral-500">
+        New staff member?{' '}
+        <Link href="/register" className="font-semibold text-primary-600 hover:underline">
+          Register here
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-[10px] text-neutral-400">
+        Access is issued by the Provincial Director&apos;s Office. Accounts are approved manually.
       </p>
     </div>
   );

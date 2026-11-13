@@ -3,9 +3,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Check, Circle, Eye, EyeOff, KeyRound } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { updatePassword } from '@/lib/auth/actions';
+import { messages } from '@/lib/messages';
 import { cn } from '@/lib/utils';
 import { resetPasswordSchema, type ResetPasswordValues } from '@/lib/validation/auth';
 import { Field } from './Field';
@@ -20,6 +23,7 @@ const RULES = [
 ];
 
 export function ResetPasswordForm() {
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -40,7 +44,12 @@ export function ResetPasswordForm() {
     setServerError(null);
     startTransition(async () => {
       const result = await updatePassword(values);
-      if (result?.error) setServerError(result.error);
+      if (result?.error) {
+        setServerError(result.error);
+        return;
+      }
+      toast.success(messages.resetSuccess);
+      router.push(result?.redirectTo ?? '/login?success=password-updated');
     });
   };
 
@@ -50,8 +59,8 @@ export function ResetPasswordForm() {
         Set New Password
       </h1>
       <p className="mt-2.5 max-w-[430px] text-[13px] leading-relaxed text-neutral-600">
-        Choose a strong password for your official SPIPMS account. You will be
-        signed in automatically after the update.
+        Choose a strong password for your official SPIPMS account. For security you
+        will be signed out and asked to sign in again.
       </p>
 
       {serverError ? (

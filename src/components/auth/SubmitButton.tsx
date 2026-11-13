@@ -11,7 +11,7 @@ export function SubmitButton({ pending, children }: SubmitButtonProps) {
     <button
       type="submit"
       disabled={pending}
-      className="group flex h-11 w-full items-center justify-center gap-2 bg-primary-600 font-heading text-[13px] font-medium tracking-[0.01em] text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-70"
+      className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary-600 font-heading text-[13.5px] font-medium tracking-[0.01em] text-white shadow-glow transition-all hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-70"
     >
       {pending ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-label="Working" />

@@ -1,4 +1,6 @@
 -- SPIPMS portal roles and officer directory.
+-- Apply this file first, then supabase/migrations/202611130001_account_lifecycle.sql
+-- (statuses, lock-out counters, approval fields, audit log).
 -- Role checks in middleware read auth.users.app_metadata.role, so every
 -- account created by the Provincial Director's Office must carry that claim.
 
@@ -46,9 +48,11 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_official();
 
--- Account provisioning (Admin only):
--- 1. Create the user from the Supabase Dashboard (Authentication > Users) or
---    with the service-role Admin API.
--- 2. Set app_metadata: { "role": "admin" | "technical_officer" } and
---    user_metadata: { "full_name": "...", "designation": "..." }.
--- There is intentionally no public sign-up route in the application.
+-- Account provisioning:
+-- 1. Officers self-register at /register; the lifecycle migration makes every
+--    new profile start as "pending" (technical_officer) until an admin approves.
+-- 2. The Provincial Director creates the first admin from the Supabase Dashboard
+--    (Authentication > Users) and runs the bootstrap block at the end of
+--    supabase/migrations/202611130001_account_lifecycle.sql.
+-- 3. Set app_metadata: { "role": "admin" | "technical_officer" } and
+--    user_metadata: { "full_name": "...", "designation": "...", "division": "..." }.

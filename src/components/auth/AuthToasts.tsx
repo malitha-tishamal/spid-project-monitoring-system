@@ -22,6 +22,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   blocked: messages.accountBlockedAfterAttempts,
   inactive: messages.accountInactive,
   'no-role': messages.accountNoRole,
+  denied: messages.permissionDenied,
 };
 
 /**

@@ -6,6 +6,7 @@ export type DemoSession = {
   email: string;
   name: string;
   role: Role;
+  district: string;
   designation: string;
   exp: number;
 };

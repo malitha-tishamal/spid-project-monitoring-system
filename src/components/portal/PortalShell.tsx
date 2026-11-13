@@ -3,21 +3,32 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SessionUser } from '@/lib/auth/types';
+import { SessionTimer } from './SessionTimer';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
 const PAGE_TITLES: Record<string, string> = {
   '/admin/dashboard': 'Provincial Overview',
+  '/admin/users': 'User Management',
+  '/admin/audit-log': 'Audit & Compliance',
   '/officer/dashboard': 'Field Operations',
 };
 
 type PortalShellProps = {
   user: SessionUser;
   dateLabel: string;
+  pendingCount?: number;
+  sessionExpiresAt?: number;
   children: ReactNode;
 };
 
-export function PortalShell({ user, dateLabel, children }: PortalShellProps) {
+export function PortalShell({
+  user,
+  dateLabel,
+  pendingCount,
+  sessionExpiresAt,
+  children,
+}: PortalShellProps) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -36,7 +47,12 @@ export function PortalShell({ user, dateLabel, children }: PortalShellProps) {
 
   return (
     <div className="min-h-screen bg-portal-canvas">
-      <Sidebar user={user} open={open} onClose={() => setOpen(false)} />
+      <Sidebar
+        user={user}
+        open={open}
+        onClose={() => setOpen(false)}
+        pendingCount={pendingCount}
+      />
 
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-[272px]">
         <Topbar
@@ -50,10 +66,10 @@ export function PortalShell({ user, dateLabel, children }: PortalShellProps) {
           <div className="mx-auto w-full max-w-[1480px]">{children}</div>
         </main>
 
-        <footer className="border-t border-portal-line bg-white px-4 py-4 sm:px-6 lg:px-8">
+        <footer className="border-t border-portal-line bg-white px-4 py-4 dark:bg-portal-surface sm:px-6 lg:px-8">
           <div className="mx-auto flex w-full max-w-[1480px] flex-wrap items-center justify-between gap-2">
             <p className="text-[10px] text-neutral-400">
-              © 2026 Southern Provincial Irrigation Department · SPIPMS v1.0
+              © 2026 Southern Provincial Irrigation Department · SPID Progress Management System v1.0
             </p>
             <p className="font-mono text-[7.5px] uppercase tracking-[0.12em] text-neutral-400">
               Official Use Only · Data Classification: OFFICIAL
@@ -61,6 +77,8 @@ export function PortalShell({ user, dateLabel, children }: PortalShellProps) {
           </div>
         </footer>
       </div>
+
+      {sessionExpiresAt ? <SessionTimer expiresAt={sessionExpiresAt} /> : null}
     </div>
   );
 }

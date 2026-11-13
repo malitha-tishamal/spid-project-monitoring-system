@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DISTRICTS } from '@/lib/org';
 import { ROLES } from '@/lib/auth/roles';
 
 export const OFFICIAL_DOMAIN = '@spid.gov.lk';
@@ -11,6 +12,12 @@ export const officialEmailSchema = z
   .refine((value) => value.toLowerCase().endsWith(OFFICIAL_DOMAIN), {
     message: `Use your official ${OFFICIAL_DOMAIN} address.`,
   });
+
+export const mobileSchema = z
+  .string()
+  .trim()
+  .min(1, 'Mobile number is required.')
+  .regex(/^7\d{8}$/, 'Enter the 9-digit mobile number without the leading 0.');
 
 export const loginSchema = z.object({
   email: officialEmailSchema,
@@ -47,13 +54,22 @@ export const registerSchema = z
       .string()
       .trim()
       .min(3, 'Enter your full name as it appears in departmental records.')
-      .max(120, 'Use 120 characters or fewer.'),
-    designation: z.string().trim().min(1, 'Select your designation.'),
-    division: z.string().trim().min(1, 'Select your division.'),
+      .max(120, 'Use 120 characters or fewer.')
+      .regex(/^[A-Za-z .'-]+$/, 'Use letters, spaces, apostrophes and hyphens only.'),
+    role: z.enum(ROLES, { message: 'Select a portal role.' }),
+    district: z.enum(DISTRICTS, { message: 'Select your district.' }).optional(),
+    phone: mobileSchema,
     email: officialEmailSchema,
     password: newPasswordSchema,
     confirm: z.string().min(1, 'Confirm your password.'),
+    terms: z.boolean().refine(Boolean, {
+      message: 'Accept the Department Data Protection & Archival Security Protocols.',
+    }),
   })
+  .refine(
+    (values) => values.role === 'provincial_director' || Boolean(values.district),
+    { path: ['district'], message: 'Select your district office.' },
+  )
   .refine((values) => values.password === values.confirm, {
     path: ['confirm'],
     message: 'Passwords do not match.',
@@ -66,6 +82,7 @@ export const reauthSchema = z.object({
 export const roleChangeSchema = z.object({
   userId: z.string().min(1),
   role: z.enum(ROLES),
+  district: z.enum(DISTRICTS).optional(),
 });
 
 export const profileIdSchema = z.object({

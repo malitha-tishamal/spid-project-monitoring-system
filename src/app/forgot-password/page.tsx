@@ -8,7 +8,10 @@ export const metadata: Metadata = {
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthShell header="Account Recovery">
+    <AuthShell
+      header="Forgot Your Password?"
+      subheader="Enter your registered official email to receive reset instructions."
+    >
       <ForgotPasswordForm />
     </AuthShell>
   );

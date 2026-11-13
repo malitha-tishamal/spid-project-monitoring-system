@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { findProfileById } from '@/lib/demo/store';
 import { DEMO_COOKIE, isDemoMode, isSupabaseConfigured } from './config';
 import { verifyDemoSession } from './demo-token';
-import { roleFromMetadata, type Role } from './roles';
+import { roleFromMetadata, ROLE_LABEL, type Role } from './roles';
 import type { SessionUser } from './types';
 
 export type { SessionUser };
@@ -19,12 +19,16 @@ function displayName(metadata: unknown, email: string): string {
   return email.split('@')[0] || 'Portal User';
 }
 
-function designation(metadata: unknown, role: Role): string {
+function metadataDistrict(metadata: unknown): string {
   if (metadata && typeof metadata === 'object') {
-    const value = (metadata as Record<string, unknown>).designation;
+    const value = (metadata as Record<string, unknown>).district;
     if (typeof value === 'string' && value.trim()) return value.trim();
   }
-  return role === 'admin' ? "Provincial Director's Office, Galle" : 'Field Operations';
+  return '';
+}
+
+function designation(role: Role, district: string): string {
+  return district ? `${ROLE_LABEL[role]} — ${district}` : ROLE_LABEL[role];
 }
 
 export async function hasAuthSession(): Promise<boolean> {
@@ -63,6 +67,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       email: session.email,
       fullName: profile.fullName,
       role: profile.role,
+      district: profile.district,
       designation: profile.designation,
       auth: 'demo',
     };
@@ -80,7 +85,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, status, full_name, designation')
+    .select('role, status, full_name, designation, district')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -90,13 +95,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!role) return null;
 
   const email = user.email ?? '';
+  const district = profile.district?.trim() || metadataDistrict(user.user_metadata);
 
   return {
     id: user.id,
     email,
     fullName: profile.full_name?.trim() || displayName(user.user_metadata, email),
     role,
-    designation: profile.designation?.trim() || designation(user.user_metadata, role),
+    district: role === 'provincial_director' ? '' : district,
+    designation: profile.designation?.trim() || designation(role, district),
     auth: 'supabase',
   };
 }

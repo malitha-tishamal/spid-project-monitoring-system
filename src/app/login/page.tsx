@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
 
   return (
-    <AuthShell header="Sign In" subheader="ඇතුල්වීම">
+    <AuthShell header="Sign In" subheader="Enter your credentials to access the project portal.">
       <LoginForm next={params.next} errorCode={params.error} />
     </AuthShell>
   );

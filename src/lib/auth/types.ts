@@ -5,6 +5,7 @@ export type SessionUser = {
   email: string;
   fullName: string;
   role: Role;
+  district: string;
   designation: string;
   auth: 'supabase' | 'demo';
 };

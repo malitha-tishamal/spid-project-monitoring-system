@@ -49,7 +49,7 @@ import {
   type RegisterValues,
   type ResetPasswordValues,
 } from '@/lib/validation/auth';
-import { ROLE_HOME, type Role } from './roles';
+import { ADMIN_ROLES, isAdminRole, ROLE_HOME, ROLE_LABEL, type Role } from './roles';
 import type { AccountStatus } from './status';
 
 export type AuthActionResult = { error?: string; ok?: true; redirectTo?: string; name?: string };
@@ -58,7 +58,7 @@ const CONFIG_ERROR = 'Authentication service is not configured. Contact the ICT 
 
 function resolveTarget(role: Role, next?: string): string {
   if (next && next.startsWith('/') && !next.startsWith('//')) {
-    if (next.startsWith('/admin/') && role !== 'admin') return ROLE_HOME[role];
+    if (next.startsWith('/admin/') && !isAdminRole(role)) return ROLE_HOME[role];
     if (next.startsWith('/officer/') && role !== 'technical_officer') return ROLE_HOME[role];
     if (!next.startsWith('/login') && !next.startsWith('/register')) return next;
   }
@@ -140,6 +140,7 @@ async function demoSignIn(values: LoginValues): Promise<AuthActionResult> {
     email: profile.email,
     name: profile.fullName,
     role: profile.role,
+    district: profile.district,
     designation: profile.designation,
   });
   cookieStore.set(DEMO_COOKIE, token, sessionCookieOptions(60 * 60));
@@ -278,11 +279,11 @@ export async function registerAccount(values: RegisterValues): Promise<AuthActio
     return { error: parsed.error.issues[0]?.message ?? messages.validationFailed };
   }
 
-  const { fullName, designation, division, email, password } = parsed.data;
+  const { fullName, role, district, phone, email, password } = parsed.data;
 
   if (isDemoMode()) {
     if (findProfileByEmail(email)) return { error: messages.registeredExists };
-    registerProfile({ fullName, email, password, designation, division });
+    registerProfile({ fullName, email, password, phone, role, district });
     return { ok: true };
   }
 
@@ -299,9 +300,13 @@ export async function registerAccount(values: RegisterValues): Promise<AuthActio
       options: {
         data: {
           full_name: fullName,
-          designation,
-          division,
-          role: 'technical_officer',
+          phone,
+          role,
+          district: role === 'provincial_director' ? '' : (district ?? ''),
+          designation:
+            role === 'provincial_director'
+              ? ROLE_LABEL[role]
+              : `${ROLE_LABEL[role]} — ${district ?? ''}`,
         },
         emailRedirectTo: `${origin}/auth/callback?next=/pending-approval`,
       },
@@ -494,33 +499,36 @@ export type AdminActionResult = { error?: string; ok?: true };
 async function requireAdmin(): Promise<{ id: string; email: string } | null> {
   const { getSessionUser } = await import('./session');
   const user = await getSessionUser();
-  if (!user || user.role !== 'admin') return null;
+  if (!user || !isAdminRole(user.role)) return null;
   return { id: user.id, email: user.email };
 }
 
 export async function approveUser(input: {
   userId: string;
   role: Role;
-  division: string;
+  district?: string;
 }): Promise<AdminActionResult> {
   const admin = await requireAdmin();
   if (!admin) return { error: messages.actionFailed };
 
-  const parsed = roleChangeSchema.safeParse(input);
-  if (!parsed.success || !input.division.trim()) return { error: messages.validationFailed };
+  const district = input.role === 'provincial_director' ? '' : (input.district ?? '').trim();
+  const parsed = roleChangeSchema.safeParse({ ...input, district: district || undefined });
+  if (!parsed.success || (input.role !== 'provincial_director' && !district)) {
+    return { error: messages.validationFailed };
+  }
 
   if (isDemoMode()) {
     if (!findProfileById(input.userId)) return { error: messages.actionFailed };
     approveProfile(input.userId, {
       adminId: admin.id,
       role: input.role,
-      division: input.division,
+      district,
     });
   } else {
     const service = createAdminClient();
     if (!service) return { error: CONFIG_ERROR };
 
-    if (input.userId === admin.id && input.role !== 'admin') {
+    if (input.userId === admin.id && !isAdminRole(input.role)) {
       return { error: 'You cannot change your own role.' };
     }
 
@@ -530,11 +538,16 @@ export async function approveUser(input: {
       .eq('id', input.userId)
       .maybeSingle();
 
-    if (existing?.role === 'admin' && existing?.status === 'active' && input.role !== 'admin') {
+    if (
+      existing &&
+      isAdminRole(existing.role as Role) &&
+      existing.status === 'active' &&
+      !isAdminRole(input.role)
+    ) {
       const { count } = await service
         .from('profiles')
         .select('id', { count: 'exact', head: true })
-        .eq('role', 'admin')
+        .in('role', [...ADMIN_ROLES])
         .eq('status', 'active');
       if ((count ?? 0) <= 1) {
         return { error: 'The last active administrator cannot be demoted.' };
@@ -545,7 +558,10 @@ export async function approveUser(input: {
       .from('profiles')
       .update({
         role: input.role,
-        division: input.division,
+        district: district || null,
+        designation: district
+          ? `${ROLE_LABEL[input.role]} — ${district}`
+          : ROLE_LABEL[input.role],
         status: 'active',
         failed_attempts: 0,
         last_failed_at: null,
@@ -559,6 +575,7 @@ export async function approveUser(input: {
 
     await service.auth.admin.updateUserById(input.userId, {
       app_metadata: { role: input.role },
+      user_metadata: { district: district || '' },
     });
   }
 
@@ -719,11 +736,11 @@ export async function deactivateUser(userId: string): Promise<AdminActionResult>
       .select('role, status')
       .eq('id', userId)
       .maybeSingle();
-    if (existing?.role === 'admin' && existing?.status === 'active') {
+    if (existing && isAdminRole(existing.role as Role) && existing.status === 'active') {
       const { count } = await service
         .from('profiles')
         .select('id', { count: 'exact', head: true })
-        .eq('role', 'admin')
+        .in('role', [...ADMIN_ROLES])
         .eq('status', 'active');
       if ((count ?? 0) <= 1) {
         return { error: 'The last active administrator cannot be deactivated.' };
@@ -758,13 +775,18 @@ export async function deactivateUser(userId: string): Promise<AdminActionResult>
 export async function changeUserRole(input: {
   userId: string;
   role: Role;
+  district?: string;
 }): Promise<AdminActionResult> {
   const admin = await requireAdmin();
   if (!admin) return { error: messages.actionFailed };
   if (input.userId === admin.id) return { error: 'You cannot change your own role.' };
 
-  const parsed = roleChangeSchema.safeParse(input);
+  const district = input.role === 'provincial_director' ? '' : (input.district ?? '').trim();
+  const parsed = roleChangeSchema.safeParse({ ...input, district: district || undefined });
   if (!parsed.success) return { error: messages.validationFailed };
+  if (input.role !== 'provincial_director' && !district) {
+    return { error: messages.validationFailed };
+  }
 
   const profile = isDemoMode()
     ? findProfileById(input.userId)
@@ -772,21 +794,21 @@ export async function changeUserRole(input: {
   if (!profile) return { error: messages.actionFailed };
 
   if (isDemoMode()) {
-    if (profile.role === 'admin' && input.role !== 'admin') {
+    if (isAdminRole(profile.role) && !isAdminRole(input.role)) {
       if ((await countActiveAdmins()) <= 1) {
         return { error: 'The last active administrator cannot be demoted.' };
       }
     }
-    changeProfileRole(input.userId, input.role);
+    changeProfileRole(input.userId, input.role, district);
   } else {
     const service = createAdminClient();
     if (!service) return { error: CONFIG_ERROR };
 
-    if (profile.role === 'admin' && input.role !== 'admin') {
+    if (isAdminRole(profile.role) && !isAdminRole(input.role)) {
       const { count } = await service
         .from('profiles')
         .select('id', { count: 'exact', head: true })
-        .eq('role', 'admin')
+        .in('role', [...ADMIN_ROLES])
         .eq('status', 'active');
       if ((count ?? 0) <= 1) {
         return { error: 'The last active administrator cannot be demoted.' };
@@ -795,11 +817,18 @@ export async function changeUserRole(input: {
 
     const { error } = await service
       .from('profiles')
-      .update({ role: input.role })
+      .update({
+        role: input.role,
+        district: district || null,
+        designation: district
+          ? `${ROLE_LABEL[input.role]} — ${district}`
+          : ROLE_LABEL[input.role],
+      })
       .eq('id', input.userId);
     if (error) return { error: messages.actionFailed };
     await service.auth.admin.updateUserById(input.userId, {
       app_metadata: { role: input.role },
+      user_metadata: { district: district || '' },
     });
   }
 

@@ -32,7 +32,7 @@ export function ForgotPasswordForm() {
     setServerError(null);
     startTransition(async () => {
       const result = await requestPasswordReset(values);
-      if ('error' in result) {
+      if (result?.error) {
         setServerError(result.error);
         return;
       }

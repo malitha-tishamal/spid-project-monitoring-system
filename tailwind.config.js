@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: 'class',
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {
     extend: {
@@ -70,13 +71,16 @@ module.exports = {
           DEFAULT: 'var(--color-danger-600)',
         },
         portal: {
-          navy: '#003366',
-          navySoft: '#0A4576',
-          navyLine: '#1D5E93',
-          canvas: '#F4F7FB',
-          ink: '#0B1F33',
-          line: '#E3E9F2',
-          input: '#F1F5FB',
+          navy: 'var(--portal-navy)',
+          navySoft: 'var(--portal-navy-soft)',
+          navyLine: 'var(--portal-navy-line)',
+          canvas: 'var(--portal-canvas)',
+          ink: 'var(--portal-ink)',
+          line: 'var(--portal-line)',
+          input: 'var(--portal-input)',
+          surface: 'var(--portal-surface)',
+          sidebar: 'var(--portal-sidebar)',
+          muted: 'var(--portal-muted)',
         },
       },
       fontFamily: {
@@ -87,15 +91,19 @@ module.exports = {
       },
       borderRadius: {
         none: '0',
-        sm: '2px',
-        DEFAULT: '3px',
-        md: '4px',
-        lg: '6px',
+        sm: '6px',
+        DEFAULT: '8px',
+        md: '10px',
+        lg: '12px',
+        xl: '16px',
+        '2xl': '20px',
+        '3xl': '28px',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(11, 31, 51, 0.04), 0 10px 30px -18px rgba(15, 76, 129, 0.28)',
-        lift: '0 2px 4px rgba(11, 31, 51, 0.05), 0 18px 40px -22px rgba(15, 76, 129, 0.35)',
-        inputFocus: '0 0 0 3px rgba(2, 132, 199, 0.14)',
+        card: '0 1px 2px rgba(20, 16, 60, 0.04), 0 18px 40px -28px rgba(76, 29, 149, 0.35)',
+        lift: '0 2px 6px rgba(20, 16, 60, 0.05), 0 26px 60px -30px rgba(76, 29, 149, 0.45)',
+        inputFocus: '0 0 0 4px rgba(124, 58, 237, 0.14)',
+        glow: '0 18px 45px -18px rgba(91, 33, 182, 0.55)',
       },
       letterSpacing: {
         official: '0.16em',

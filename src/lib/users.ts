@@ -1,7 +1,7 @@
 import 'server-only';
 import { isDemoMode } from '@/lib/auth/config';
 import { isAccountStatus, type AccountStatus } from '@/lib/auth/status';
-import { isRole, type Role } from '@/lib/auth/roles';
+import { ADMIN_ROLES, isAdminRole, isRole, type Role } from '@/lib/auth/roles';
 import {
   findProfileByEmail,
   findProfileById,
@@ -16,7 +16,8 @@ export type PortalProfile = {
   email: string;
   fullName: string;
   designation: string;
-  division: string;
+  district: string;
+  phone: string;
   role: Role;
   status: AccountStatus;
   failedAttempts: number;
@@ -45,7 +46,8 @@ function fromDemo(profile: DemoProfile): PortalProfile {
     email: profile.email,
     fullName: profile.fullName,
     designation: profile.designation,
-    division: profile.division,
+    district: profile.district,
+    phone: profile.phone,
     role: profile.role,
     status: profile.status,
     failedAttempts: profile.failedAttempts,
@@ -64,7 +66,8 @@ type ProfileRow = {
   email: string;
   full_name: string | null;
   designation: string | null;
-  division: string | null;
+  district: string | null;
+  phone: string | null;
   role: unknown;
   status: unknown;
   failed_attempts: number | null;
@@ -78,7 +81,7 @@ type ProfileRow = {
 };
 
 const PROFILE_COLUMNS =
-  'id, email, full_name, designation, division, role, status, failed_attempts, last_failed_at, blocked_at, blocked_reason, approved_by, approved_at, last_login_at, created_at';
+  'id, email, full_name, designation, district, phone, role, status, failed_attempts, last_failed_at, blocked_at, blocked_reason, approved_by, approved_at, last_login_at, created_at';
 
 function fromRow(row: ProfileRow): PortalProfile {
   return {
@@ -86,7 +89,8 @@ function fromRow(row: ProfileRow): PortalProfile {
     email: row.email,
     fullName: row.full_name ?? row.email.split('@')[0],
     designation: row.designation ?? '',
-    division: row.division ?? '',
+    district: row.district ?? '',
+    phone: row.phone ?? '',
     role: isRole(row.role) ? row.role : 'technical_officer',
     status: isAccountStatus(row.status) ? row.status : 'pending',
     failedAttempts: row.failed_attempts ?? 0,
@@ -171,7 +175,7 @@ export async function countPendingProfiles(): Promise<number> {
 export async function countActiveAdmins(): Promise<number> {
   if (isDemoMode()) {
     return listProfiles().filter(
-      (profile) => profile.role === 'admin' && profile.status === 'active',
+      (profile) => isAdminRole(profile.role) && profile.status === 'active',
     ).length;
   }
 
@@ -180,7 +184,7 @@ export async function countActiveAdmins(): Promise<number> {
   const { count } = await admin
     .from('profiles')
     .select('id', { count: 'exact', head: true })
-    .eq('role', 'admin')
+    .in('role', [...ADMIN_ROLES])
     .eq('status', 'active');
   return count ?? 0;
 }
@@ -188,6 +192,8 @@ export async function countActiveAdmins(): Promise<number> {
 export async function listAuditEntries(limit = 120): Promise<AuditRow[]> {
   if (isDemoMode()) {
     return listAudit()
+      .slice()
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit)
       .map((entry) => ({
         id: entry.id,

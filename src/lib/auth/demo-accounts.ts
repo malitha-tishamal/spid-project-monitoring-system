@@ -8,14 +8,15 @@ export type SeedAccount = {
   fullName: string;
   role: Role;
   designation: string;
-  division: string;
+  district: string;
+  phone: string;
   status: AccountStatus;
   blockedReason?: string;
 };
 
 /**
  * Seeded identities for local demonstrations only. Real deployments use
- * Supabase Auth accounts created by the Provincial Director's Office.
+ * Supabase Auth accounts created through the public registration workflow.
  */
 export const DEMO_ACCOUNTS: SeedAccount[] = [
   {
@@ -23,9 +24,21 @@ export const DEMO_ACCOUNTS: SeedAccount[] = [
     email: 'jayasuriya@spid.gov.lk',
     password: 'SouthernWater@2026',
     fullName: 'K. Jayasuriya',
+    role: 'provincial_director',
+    designation: 'Provincial Director',
+    district: '',
+    phone: '771234001',
+    status: 'active',
+  },
+  {
+    id: 'demo-admin-galle',
+    email: 'chaminda.rajapaksa@spid.gov.lk',
+    password: 'Admin@2026',
+    fullName: 'C. Rajapaksa',
     role: 'admin',
-    designation: "Provincial Director's Office, Galle",
-    division: "Provincial Director's Office",
+    designation: 'Administrator — Galle',
+    district: 'Galle',
+    phone: '771234002',
     status: 'active',
   },
   {
@@ -34,8 +47,9 @@ export const DEMO_ACCOUNTS: SeedAccount[] = [
     password: 'Officer@2026',
     fullName: 'N. Fernando',
     role: 'technical_officer',
-    designation: 'Technical Officer — Matara DEO',
-    division: 'Matara DEO',
+    designation: 'Technical Officer — Matara',
+    district: 'Matara',
+    phone: '771234003',
     status: 'active',
   },
   {
@@ -44,8 +58,9 @@ export const DEMO_ACCOUNTS: SeedAccount[] = [
     password: 'Officer@2026',
     fullName: 'K. Silva',
     role: 'technical_officer',
-    designation: 'Technical Officer — Galle DEO',
-    division: 'Galle DEO',
+    designation: 'Technical Officer — Galle',
+    district: 'Galle',
+    phone: '771234004',
     status: 'active',
   },
   {
@@ -54,8 +69,9 @@ export const DEMO_ACCOUNTS: SeedAccount[] = [
     password: 'Pending@2026',
     fullName: 'D. Perera',
     role: 'technical_officer',
-    designation: 'Engineering Assistant — Hambantota DEO',
-    division: 'Hambantota DEO',
+    designation: 'Engineering Assistant — Hambantota',
+    district: 'Hambantota',
+    phone: '771234005',
     status: 'pending',
   },
   {
@@ -64,26 +80,10 @@ export const DEMO_ACCOUNTS: SeedAccount[] = [
     password: 'Officer@2026',
     fullName: 'R. Jayawardena',
     role: 'technical_officer',
-    designation: 'Technical Officer — Galle DEO',
-    division: 'Galle DEO',
+    designation: 'Technical Officer — Galle',
+    district: 'Galle',
+    phone: '771234006',
     status: 'blocked',
     blockedReason: 'Too many failed sign-in attempts',
   },
 ];
-
-export const DIVISIONS = [
-  "Provincial Director's Office",
-  'Galle DEO',
-  'Matara DEO',
-  'Hambantota DEO',
-] as const;
-
-export const DESIGNATIONS = [
-  'Provincial Director',
-  'Deputy Director (Technical)',
-  'Chief Engineer',
-  'Irrigation Engineer',
-  'Technical Officer',
-  'Engineering Assistant',
-  'ICT Officer',
-] as const;

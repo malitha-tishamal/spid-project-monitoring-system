@@ -21,11 +21,15 @@ export const messages = {
   sessionExpired: 'Your session expired. Please sign in again.',
   idleTimeout: 'You were signed out due to inactivity.',
   sessionWarning: 'Your session expires in 5 minutes.',
+  sessionExtended: 'Session extended for another hour.',
+  signOutEverywhere: 'Signed out of every device.',
   signedOut: 'You have been signed out.',
   registerSuccess:
     "Request submitted. You'll get access once the Provincial Director approves it.",
   registeredExists:
     'An account request already exists for this email. Contact the ICT Unit if you need help.',
+  registeredApprovalNote:
+    'Every request is reviewed by the Provincial Director before first sign-in.',
   emailVerificationSent: 'Verification email sent. Check your official inbox.',
   emailVerified: 'Email verified. Your request is with the Provincial Director.',
   resetSent: 'If this email is registered, a reset link has been sent.',
@@ -38,6 +42,7 @@ export const messages = {
   userUnblocked: 'User unblocked.',
   roleUpdated: 'Role updated.',
   userDeactivated: 'User deactivated.',
+  userReactivated: 'Account reactivated.',
   resetEmailSent: 'Reset email sent.',
   actionFailed: 'Action failed. Please try again.',
   accountCreated: 'User account created.',

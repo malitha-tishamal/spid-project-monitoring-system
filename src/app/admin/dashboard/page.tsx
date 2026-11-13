@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowRight,
   Building2,
   CalendarDays,
   ClipboardCheck,
@@ -27,6 +29,9 @@ import {
   PROJECT_STATUS,
   type ActivityItem,
 } from '@/lib/data/dashboard';
+import { countPendingProfiles } from '@/lib/users';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Provincial Overview',
@@ -59,7 +64,9 @@ function utilisationTone(value: number): ProgressTone {
   return 'warning';
 }
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+  const pendingCount = await countPendingProfiles();
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -216,7 +223,43 @@ export default function AdminDashboardPage() {
             </Badge>
           }
         >
-          <div className="overflow-x-auto">
+          <ul className="divide-y divide-portal-line sm:hidden">
+            {ADMIN_PROJECTS.map((project) => (
+              <li key={project.code} className="px-3.5 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11.5px] font-medium leading-snug text-portal-ink">
+                      {project.name}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.06em] text-neutral-400">
+                      {project.code} · {project.value}
+                    </p>
+                  </div>
+                  <Badge tone={STATUS_TONE[project.status]}>{project.status}</Badge>
+                </div>
+                <div className="mt-2 flex items-center gap-2.5">
+                  <ProgressBar
+                    value={project.progress}
+                    tone={
+                      project.status === 'Delayed'
+                        ? 'danger'
+                        : project.status === 'Near completion'
+                          ? 'secondary'
+                          : 'primary'
+                    }
+                    className="flex-1"
+                    label={`${project.name} progress`}
+                  />
+                  <span className="font-mono text-[9px] text-neutral-500">{project.progress}%</span>
+                </div>
+                <p className="mt-1 text-[10px] text-neutral-500">
+                  {project.district} · Lead {project.lead}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto sm:block">
             <table className="official-table w-full min-w-[560px]">
               <thead className="bg-portal-input">
                 <tr>
@@ -268,6 +311,51 @@ export default function AdminDashboardPage() {
         </Panel>
 
         <div className="space-y-4">
+          <Link
+            href="/admin/users"
+            className={`group block border shadow-card transition-colors ${
+              pendingCount > 0
+                ? 'border-[#fde68a] bg-[#fffbeb] hover:border-[#f59e0b]'
+                : 'border-secondary-200 bg-secondary-50/70 hover:border-secondary-400'
+            }`}
+          >
+            <div className="flex items-start gap-3 p-4">
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center border ${
+                  pendingCount > 0
+                    ? 'border-[#fde68a] bg-white text-[#b45309]'
+                    : 'border-secondary-200 bg-white text-secondary-600'
+                }`}
+              >
+                <UserPlus className="h-4 w-4" strokeWidth={1.8} />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-heading text-[12.5px] font-semibold text-portal-ink">
+                    Pending approvals
+                  </h3>
+                  <Badge tone={pendingCount > 0 ? 'warning' : 'success'} dot={false}>
+                    {pendingCount}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-[10.5px] leading-relaxed text-neutral-500">
+                  {pendingCount > 0
+                    ? `${pendingCount} account ${
+                        pendingCount === 1 ? 'request is' : 'requests are'
+                      } awaiting Provincial Director review.`
+                    : 'No account requests are waiting for review.'}
+                </p>
+                <span className="mt-2 inline-flex items-center gap-1 font-mono text-[8.5px] uppercase tracking-[0.08em] text-primary-700">
+                  {pendingCount > 0 ? 'Review requests' : 'Open user management'}
+                  <ArrowRight
+                    className="h-3 w-3 transition-transform group-hover:translate-x-0.5"
+                    strokeWidth={2}
+                  />
+                </span>
+              </div>
+            </div>
+          </Link>
+
           <Panel
             title="Recent Activity"
             subtitle="Portal audit trail"
