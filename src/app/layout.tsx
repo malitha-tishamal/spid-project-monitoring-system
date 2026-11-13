@@ -41,7 +41,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f5fd' },
+    { media: '(prefers-color-scheme: light)', color: '#f5f7fd' },
     { media: '(prefers-color-scheme: dark)', color: '#070b16' },
   ],
 };
@@ -50,7 +50,11 @@ const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('spid-theme');i
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${heading.variable} ${body.variable} ${mono.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${heading.variable} ${body.variable} ${mono.variable}`}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

@@ -111,6 +111,7 @@ export function RegisterForm() {
     handleSubmit,
     watch,
     setValue,
+    clearErrors,
     formState: { errors },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
@@ -140,13 +141,16 @@ export function RegisterForm() {
     if (!governance) {
       setValue('role', 'provincial_director', { shouldValidate: false });
       setValue('district', undefined);
+      clearErrors('district');
     }
   }
 
   function chooseGovernanceRole(next: Role) {
     setValue('role', next, { shouldValidate: true });
-    if (next === 'provincial_director') setValue('district', undefined);
-    else if (!district) setValue('district', DISTRICTS[0], { shouldValidate: true });
+    if (next === 'provincial_director') {
+      setValue('district', undefined);
+      clearErrors('district');
+    } else if (!district) setValue('district', DISTRICTS[0], { shouldValidate: true });
   }
 
   const onSubmit = (values: RegisterValues) => {

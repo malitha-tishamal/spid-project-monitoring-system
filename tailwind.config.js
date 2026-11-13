@@ -100,10 +100,10 @@ module.exports = {
         '3xl': '28px',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(20, 16, 60, 0.04), 0 18px 40px -28px rgba(76, 29, 149, 0.35)',
-        lift: '0 2px 6px rgba(20, 16, 60, 0.05), 0 26px 60px -30px rgba(76, 29, 149, 0.45)',
-        inputFocus: '0 0 0 4px rgba(124, 58, 237, 0.14)',
-        glow: '0 18px 45px -18px rgba(91, 33, 182, 0.55)',
+        card: '0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -28px rgba(30, 64, 175, 0.32)',
+        lift: '0 2px 6px rgba(15, 23, 42, 0.05), 0 26px 60px -30px rgba(30, 64, 175, 0.4)',
+        inputFocus: '0 0 0 4px rgba(37, 99, 235, 0.16)',
+        glow: '0 18px 45px -18px rgba(37, 99, 235, 0.55)',
       },
       letterSpacing: {
         official: '0.16em',

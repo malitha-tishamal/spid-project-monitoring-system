@@ -53,7 +53,7 @@ type NoticeProps = {
 function Notice({ icon, title, body, primaryHref, primaryLabel }: NoticeProps) {
   return (
     <div className="rise">
-      <div className="mb-6 flex h-12 w-12 items-center justify-center border border-primary-100 bg-portal-input text-primary-600">
+      <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary-100 bg-primary-50 text-primary-600">
         {icon}
       </div>
       <h1 className="font-heading text-[26px] font-semibold leading-tight text-portal-ink">
@@ -63,7 +63,7 @@ function Notice({ icon, title, body, primaryHref, primaryLabel }: NoticeProps) {
       <div className="mt-7 flex flex-wrap items-center gap-4">
         <Link
           href={primaryHref}
-          className="inline-flex items-center gap-2 bg-primary-600 px-4 py-2.5 font-heading text-[12.5px] font-medium text-white transition-colors hover:bg-primary-700"
+          className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 font-heading text-[12.5px] font-medium text-white shadow-glow transition-colors hover:bg-primary-700"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.9} />
           {primaryLabel}
@@ -71,7 +71,7 @@ function Notice({ icon, title, body, primaryHref, primaryLabel }: NoticeProps) {
         {primaryHref !== '/login' ? (
           <Link
             href="/login"
-            className="text-[11.5px] font-medium text-tertiary-600 hover:underline"
+            className="text-[11.5px] font-medium text-primary-600 hover:underline"
           >
             Back to Sign In
           </Link>

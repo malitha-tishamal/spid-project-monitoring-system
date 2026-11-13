@@ -5,16 +5,16 @@
 :root {
   color-scheme: light;
 
-  --color-primary-50: #f5f3ff;
-  --color-primary-100: #ede9fe;
-  --color-primary-200: #ddd6fe;
-  --color-primary-300: #c4b5fd;
-  --color-primary-400: #a78bfa;
-  --color-primary-500: #8b5cf6;
-  --color-primary-600: #5b21b6;
-  --color-primary-700: #4c1d95;
-  --color-primary-800: #3f1780;
-  --color-primary-900: #321264;
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-200: #bfdbfe;
+  --color-primary-300: #93c5fd;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-primary-800: #1e40af;
+  --color-primary-900: #1e3a8a;
 
   --color-secondary-50: #f0fdfa;
   --color-secondary-100: #ccfbf1;
@@ -60,31 +60,31 @@
   --color-danger-800: #991b1b;
   --color-danger-900: #7f1d1d;
 
-  --portal-navy: #4c1d95;
-  --portal-navy-soft: #5b21b6;
-  --portal-navy-line: #6d28d9;
-  --portal-canvas: #f4f5fd;
-  --portal-ink: #16162e;
-  --portal-line: #e6e8f4;
-  --portal-input: #f5f6fc;
+  --portal-navy: #1e3a8a;
+  --portal-navy-soft: #2563eb;
+  --portal-navy-line: #3b82f6;
+  --portal-canvas: #f5f7fd;
+  --portal-ink: #0f172a;
+  --portal-line: #e4eaf5;
+  --portal-input: #f4f7fc;
   --portal-surface: #ffffff;
   --portal-sidebar: #ffffff;
-  --portal-muted: #6b7794;
+  --portal-muted: #64748b;
 }
 
 .dark {
   color-scheme: dark;
 
-  --color-primary-50: #1f1440;
-  --color-primary-100: #2a1a57;
-  --color-primary-200: #3b2374;
-  --color-primary-300: #513099;
-  --color-primary-400: #7c5ce0;
-  --color-primary-500: #8b5cf6;
-  --color-primary-600: #7c3aed;
-  --color-primary-700: #a78bfa;
-  --color-primary-800: #c4b5fd;
-  --color-primary-900: #ede9fe;
+  --color-primary-50: #0b1b33;
+  --color-primary-100: #10284a;
+  --color-primary-200: #163e70;
+  --color-primary-300: #1d55a3;
+  --color-primary-400: #3b82f6;
+  --color-primary-500: #60a5fa;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #93c5fd;
+  --color-primary-800: #bfdbfe;
+  --color-primary-900: #dbeafe;
 
   --color-secondary-50: #0c2a28;
   --color-secondary-100: #103a37;
@@ -191,18 +191,18 @@
 
   .auth-gradient {
     background:
-      radial-gradient(1100px 620px at 12% -8%, rgba(167, 139, 250, 0.28), transparent 62%),
+      radial-gradient(1100px 620px at 12% -8%, rgba(59, 130, 246, 0.26), transparent 62%),
       radial-gradient(900px 560px at 92% 4%, rgba(56, 189, 248, 0.2), transparent 60%),
-      radial-gradient(800px 520px at 50% 108%, rgba(45, 212, 191, 0.16), transparent 62%),
-      linear-gradient(180deg, #eef2ff 0%, #f7f5ff 46%, #eef7ff 100%);
+      radial-gradient(800px 520px at 50% 108%, rgba(45, 212, 191, 0.14), transparent 62%),
+      linear-gradient(180deg, #eff5ff 0%, #f6f9ff 46%, #eef7ff 100%);
   }
 
   .dark .auth-gradient {
     background:
-      radial-gradient(1100px 620px at 12% -8%, rgba(124, 58, 237, 0.28), transparent 62%),
+      radial-gradient(1100px 620px at 12% -8%, rgba(37, 99, 235, 0.3), transparent 62%),
       radial-gradient(900px 560px at 92% 4%, rgba(56, 189, 248, 0.12), transparent 60%),
       radial-gradient(800px 520px at 50% 108%, rgba(20, 184, 166, 0.1), transparent 62%),
-      linear-gradient(180deg, #070b16 0%, #0b1020 55%, #070b16 100%);
+      linear-gradient(180deg, #070b16 0%, #0a1224 55%, #070b16 100%);
   }
 
   .official-table th {
@@ -258,6 +258,28 @@
 
 .dark .bg-white\/80 {
   background-color: rgb(13 21 38 / 0.8);
+}
+
+/* Filled buttons keep a deep accent in dark mode; the light-mode 700/800
+   shades become text colours there, so hover states are pinned explicitly. */
+.dark .bg-primary-700 {
+  background-color: #1d4ed8;
+}
+
+.dark .bg-primary-800 {
+  background-color: #1e40af;
+}
+
+.dark .hover\:bg-primary-700:hover {
+  background-color: #1d4ed8;
+}
+
+.dark .hover\:bg-primary-800:hover {
+  background-color: #1e40af;
+}
+
+.dark .hover\:bg-danger-700:hover {
+  background-color: #b91c1c;
 }
 
 @keyframes rise {

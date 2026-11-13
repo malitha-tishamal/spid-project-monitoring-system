@@ -555,7 +555,7 @@ export function UserManagement({ profiles, currentUserId, activeAdminCount }: Us
             <button
               type="button"
               onClick={() => setDialog(null)}
-              className="h-8 border border-portal-line bg-white px-3 text-[11px] text-neutral-600 transition-colors hover:border-neutral-300"
+              className="h-8 rounded-lg border border-portal-line bg-white px-3 text-[11px] text-neutral-600 transition-colors hover:border-neutral-300"
             >
               Cancel
             </button>
@@ -564,7 +564,7 @@ export function UserManagement({ profiles, currentUserId, activeAdminCount }: Us
               onClick={confirmDialog}
               disabled={dialogBusy}
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium text-white transition-colors disabled:cursor-wait disabled:opacity-60',
+                'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-medium text-white transition-colors disabled:cursor-wait disabled:opacity-60',
                 isDanger ? 'bg-danger-600 hover:bg-danger-700' : 'bg-primary-700 hover:bg-primary-800',
               )}
             >
@@ -578,7 +578,7 @@ export function UserManagement({ profiles, currentUserId, activeAdminCount }: Us
       >
         {dialog ? (
           <div className="space-y-3.5">
-            <div className="border border-portal-line bg-portal-input px-3 py-2.5">
+            <div className="rounded-xl border border-portal-line bg-portal-input px-3.5 py-2.5">
               <p className="text-[11.5px] font-medium text-portal-ink">{dialog.profile.fullName}</p>
               <p className="mt-0.5 break-all font-mono text-[8.5px] text-neutral-500">
                 {dialog.profile.email}
@@ -594,7 +594,7 @@ export function UserManagement({ profiles, currentUserId, activeAdminCount }: Us
                       <label
                         key={role}
                         className={cn(
-                          'flex cursor-pointer items-start gap-2 border px-3 py-2 transition-colors',
+                          'flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 transition-colors',
                           dialogRole === role
                             ? 'border-primary-400 bg-primary-50/70'
                             : 'border-portal-line bg-white hover:border-neutral-300',
@@ -606,7 +606,7 @@ export function UserManagement({ profiles, currentUserId, activeAdminCount }: Us
                           value={role}
                           checked={dialogRole === role}
                           onChange={() => setDialogRole(role)}
-                          className="mt-0.5 h-3 w-3 accent-[#0F4C81]"
+                          className="mt-0.5 h-3 w-3 accent-[#2563eb]"
                         />
                         <span>
                           <span className="block text-[11px] font-medium text-portal-ink">

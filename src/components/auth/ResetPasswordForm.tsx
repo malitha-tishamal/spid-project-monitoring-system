@@ -59,7 +59,7 @@ export function ResetPasswordForm() {
         Set New Password
       </h1>
       <p className="mt-2.5 max-w-[430px] text-[13px] leading-relaxed text-neutral-600">
-        Choose a strong password for your official SPIPMS account. For security you
+        Choose a strong password for your official SPID account. For security you
         will be signed out and asked to sign in again.
       </p>
 
@@ -67,7 +67,7 @@ export function ResetPasswordForm() {
         <div
           role="alert"
           aria-live="polite"
-          className="mt-5 flex items-start gap-2.5 border-l-2 border-danger-600 bg-danger-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-danger-700"
+          className="mt-5 flex items-start gap-2.5 rounded-xl bg-danger-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-danger-700"
         >
           <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
           <span>{serverError}</span>
@@ -101,14 +101,14 @@ export function ResetPasswordForm() {
           {...register('password')}
         />
 
-        <ul className="grid gap-1.5 border border-portal-line bg-white px-3.5 py-3 sm:grid-cols-2">
+        <ul className="grid gap-1.5 rounded-xl border border-portal-line bg-portal-input px-3.5 py-3 sm:grid-cols-2">
           {RULES.map((rule) => {
             const passed = rule.test(password);
             return (
               <li
                 key={rule.label}
                 className={cn(
-                  'flex items-center gap-2 font-mono text-[9.5px] tracking-[0.04em]',
+                  'flex items-center gap-2 text-[10.5px]',
                   passed ? 'text-secondary-700' : 'text-neutral-400',
                 )}
               >
@@ -141,7 +141,7 @@ export function ResetPasswordForm() {
 
       <Link
         href="/login"
-        className="mt-6 inline-block border-t border-portal-line pt-4 text-[11.5px] font-medium text-tertiary-600 hover:underline"
+        className="mt-6 inline-block border-t border-portal-line pt-4 text-[11.5px] font-medium text-primary-600 hover:underline"
       >
         Back to Sign In
       </Link>

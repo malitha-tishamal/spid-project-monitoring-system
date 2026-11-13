@@ -11,7 +11,7 @@ type AuthShellProps = {
 
 export function AuthShell({ header, subheader, children }: AuthShellProps) {
   return (
-    <div className="auth-gradient flex min-h-screen flex-col px-4 py-9 sm:px-6 sm:py-12">
+    <div className="auth-gradient flex min-h-screen flex-col px-4 pb-24 pt-9 sm:px-6 sm:pb-24 sm:pt-12">
       <div className="mx-auto flex w-full max-w-[600px] flex-1 flex-col items-center">
         <Link
           href="/login"
@@ -62,7 +62,7 @@ export function AuthShell({ header, subheader, children }: AuthShellProps) {
           <p className="text-[10.5px] text-neutral-500">
             © 2026 Southern Provincial Irrigation Department. All rights reserved.
           </p>
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-portal-line bg-white/70 px-3 py-1.5 text-[9.5px] text-neutral-500 dark:bg-portal-surface/70">
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-portal-line bg-white/70 px-3 py-1.5 text-[9.5px] text-neutral-500 dark:bg-white/5">
             <ShieldCheck className="h-3.5 w-3.5 text-secondary-600" strokeWidth={1.9} />
             Official Government Portal · Secure Official Project Registry
           </p>

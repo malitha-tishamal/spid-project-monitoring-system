@@ -350,7 +350,7 @@ export default async function OfficerDashboardPage() {
                 </h3>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-neutral-600">
                   Photographs must be geo-tagged and date-stamped. Drone captures
-                  require prior divisional clearance. Uploads synchronise to the
+                  require prior district clearance. Uploads synchronise to the
                   provincial vault within 24 hours.
                 </p>
                 <p className="mt-2.5 border-t border-secondary-200/70 pt-2 font-mono text-[7.5px] uppercase tracking-[0.1em] text-neutral-400">

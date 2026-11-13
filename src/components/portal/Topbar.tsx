@@ -37,6 +37,9 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
           <h1 className="truncate font-heading text-[14px] font-semibold leading-tight text-portal-ink">
             {pageTitle}
           </h1>
+          <p className="truncate text-[9px] leading-tight text-primary-600 md:hidden">
+            Hello, {user.fullName} · {scope}
+          </p>
         </div>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">

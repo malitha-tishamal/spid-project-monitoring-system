@@ -84,7 +84,7 @@ export function SessionTimer({ expiresAt }: SessionTimerProps) {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="h-8 border border-danger-200 bg-white px-3 text-[11px] text-danger-700 transition-colors hover:border-danger-400 hover:bg-danger-50"
+            className="h-8 rounded-lg border border-danger-200 bg-white px-3 text-[11px] text-danger-700 transition-colors hover:border-danger-400 hover:bg-danger-50"
           >
             Sign out now
           </button>
@@ -92,7 +92,7 @@ export function SessionTimer({ expiresAt }: SessionTimerProps) {
             type="submit"
             form="reauth-form"
             disabled={pending || password.length === 0}
-            className="inline-flex h-8 items-center gap-1.5 bg-primary-700 px-3 text-[11px] font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary-700 px-3 text-[11px] font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? (
               <span className="h-3 w-3 animate-spin rounded-full border border-white/40 border-t-white" />
@@ -103,10 +103,10 @@ export function SessionTimer({ expiresAt }: SessionTimerProps) {
       }
     >
       <div className="space-y-3.5">
-        <div className="flex items-center gap-3 border border-[#fde68a] bg-[#fffbeb] px-3 py-2.5">
-          <Clock3 className="h-4 w-4 shrink-0 text-[#b45309]" strokeWidth={1.9} />
+        <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <Clock3 className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" strokeWidth={1.9} />
           <div className="min-w-0">
-            <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-[#b45309]">
+            <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-amber-700 dark:text-amber-400">
               Time remaining
             </p>
             <p className="mt-0.5 font-mono text-[22px] leading-none text-portal-ink">
@@ -127,7 +127,7 @@ export function SessionTimer({ expiresAt }: SessionTimerProps) {
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
               autoFocus
-              className="mt-1.5 h-9 w-full border border-portal-line bg-white px-2.5 text-[11.5px] text-portal-ink outline-none transition-colors focus:border-tertiary-400"
+              className="mt-1.5 h-9 w-full rounded-lg border border-portal-line bg-portal-input px-2.5 text-[11.5px] text-portal-ink outline-none transition-colors focus:border-primary-400 focus:bg-white dark:focus:bg-portal-surface"
               placeholder="Re-enter your password"
             />
           </label>
@@ -135,7 +135,7 @@ export function SessionTimer({ expiresAt }: SessionTimerProps) {
           {error ? (
             <p
               role="alert"
-              className="flex items-start gap-1.5 border border-danger-200 bg-danger-50 px-2.5 py-2 text-[10px] leading-snug text-danger-700"
+              className="flex items-start gap-1.5 rounded-lg border border-danger-200 bg-danger-50 px-2.5 py-2 text-[10px] leading-snug text-danger-700"
             >
               <ShieldAlert className="mt-px h-3 w-3 shrink-0" strokeWidth={2} />
               {error}

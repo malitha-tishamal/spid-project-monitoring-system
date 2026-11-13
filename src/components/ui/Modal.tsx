@@ -69,7 +69,7 @@ export function Modal({
         aria-labelledby="modal-title"
         aria-describedby={description ? 'modal-description' : undefined}
         tabIndex={-1}
-        className="relative w-full max-w-[440px] border border-portal-line bg-white shadow-xl outline-none sm:max-w-[480px]"
+        className="relative w-full max-w-[440px] overflow-hidden rounded-t-3xl border border-portal-line bg-white shadow-lift outline-none sm:max-w-[500px] sm:rounded-3xl"
       >
         <header
           className={cn(

@@ -257,7 +257,7 @@ export const OFFICER_SCHEDULE: ScheduleItem[] = [
   {
     time: '16:00',
     title: 'Submit weekly field report',
-    place: 'SPIPMS portal',
+    place: 'SPID portal',
     type: 'Reporting',
   },
 ];

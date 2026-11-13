@@ -43,7 +43,7 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <div className="rise">
-        <div className="mb-6 flex h-12 w-12 items-center justify-center border border-secondary-200 bg-secondary-50 text-secondary-600">
+        <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl border border-secondary-200 bg-secondary-50 text-secondary-600">
           <MailCheck className="h-5 w-5" strokeWidth={1.75} />
         </div>
         <h1 className="font-heading text-[26px] font-semibold leading-tight text-portal-ink">
@@ -57,14 +57,14 @@ export function ForgotPasswordForm() {
           is registered in the departmental directory, a secure reset link will
           arrive shortly. The link expires after 30 minutes.
         </p>
-        <div className="mt-6 border border-portal-line bg-portal-input px-3.5 py-3 font-mono text-[9.5px] leading-relaxed tracking-[0.06em] text-neutral-500">
-          No email after 10 minutes? Contact the ICT Unit, Provincial
-          Director&apos;s Office, Galle.
+        <div className="mt-6 rounded-xl border border-portal-line bg-portal-input px-4 py-3 text-[11.5px] leading-relaxed text-neutral-500">
+          No email after 10 minutes? Contact the ICT Unit, Southern Provincial
+          Irrigation Department.
         </div>
         <div className="mt-7 flex flex-wrap items-center gap-4">
           <Link
             href="/login"
-            className="inline-flex items-center gap-2 bg-primary-600 px-4 py-2.5 font-heading text-[12.5px] font-medium text-white transition-colors hover:bg-primary-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 font-heading text-[12.5px] font-medium text-white shadow-glow transition-colors hover:bg-primary-700"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.9} />
             Return to Sign In
@@ -72,7 +72,7 @@ export function ForgotPasswordForm() {
           <button
             type="button"
             onClick={() => setSent(false)}
-            className="text-[11.5px] font-medium text-tertiary-600 hover:underline"
+            className="text-[11.5px] font-medium text-primary-600 hover:underline"
           >
             Use a different email
           </button>
@@ -95,7 +95,7 @@ export function ForgotPasswordForm() {
         <div
           role="alert"
           aria-live="polite"
-          className="mt-5 flex items-start gap-2.5 border-l-2 border-danger-600 bg-danger-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-danger-700"
+          className="mt-5 flex items-start gap-2.5 rounded-xl bg-danger-50 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-danger-700"
         >
           <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} />
           <span>{serverError}</span>
@@ -122,7 +122,7 @@ export function ForgotPasswordForm() {
 
       <Link
         href="/login"
-        className="mt-6 inline-flex items-center gap-1.5 border-t border-portal-line pt-4 text-[11.5px] font-medium text-tertiary-600 hover:underline"
+        className="mt-6 inline-flex items-center gap-1.5 border-t border-portal-line pt-4 text-[11.5px] font-medium text-primary-600 hover:underline"
       >
         <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
         Back to Sign In
