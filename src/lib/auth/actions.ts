@@ -179,6 +179,7 @@ export async function signIn(values: LoginValues): Promise<AuthActionResult> {
   const { email, password, next } = parsed.data;
   const { ip, userAgent } = await requestMeta();
   const profile = await getPortalProfileByEmail(email);
+  console.log('[spid-debug] signIn profile:', profile ? `${profile.email} ${profile.status}` : 'null');
 
   if (profile?.status === 'blocked') {
     await recordAuthEvent('login_failed', {
