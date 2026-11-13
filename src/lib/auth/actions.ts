@@ -158,6 +158,11 @@ export async function signIn(values: LoginValues): Promise<AuthActionResult> {
   if (isDemoMode()) return demoSignIn(parsed.data);
 
   if (!isSupabaseConfigured() || !isServiceRoleConfigured()) {
+    if (isSupabaseConfigured() && !isServiceRoleConfigured()) {
+      console.warn(
+        '[spid] SUPABASE_SERVICE_ROLE_KEY is missing. Sign-in, lockout counters, approvals and the audit log need the project secret key.',
+      );
+    }
     return { error: CONFIG_ERROR };
   }
 
