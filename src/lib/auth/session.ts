@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { avatarPublicUrl } from '@/lib/supabase/storage';
 import { findProfileById } from '@/lib/demo/store';
 import { DEMO_COOKIE, isDemoMode, isSupabaseConfigured } from './config';
 import { verifyDemoSession } from './demo-token';
@@ -69,6 +70,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       role: profile.role,
       district: profile.district,
       designation: profile.designation,
+      phone: profile.phone,
       auth: 'demo',
     };
   }
@@ -85,7 +87,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, status, full_name, designation, district')
+    .select('role, status, full_name, designation, district, phone')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -96,6 +98,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
   const email = user.email ?? '';
   const district = profile.district?.trim() || metadataDistrict(user.user_metadata);
+  const avatarPath =
+    user.user_metadata && typeof (user.user_metadata as Record<string, unknown>).avatar_path === 'string'
+      ? ((user.user_metadata as Record<string, unknown>).avatar_path as string)
+      : null;
 
   return {
     id: user.id,
@@ -104,6 +110,9 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     role,
     district: role === 'provincial_director' ? '' : district,
     designation: profile.designation?.trim() || designation(role, district),
+    phone: typeof profile.phone === 'string' ? profile.phone : '',
+    avatarPath,
+    avatarUrl: avatarPublicUrl(avatarPath),
     auth: 'supabase',
   };
 }

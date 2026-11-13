@@ -13,6 +13,8 @@ import {
 } from '@/lib/auth/config';
 import { recordAuthEvent, requestMeta } from '@/lib/auth/audit';
 import { createDemoSession } from '@/lib/auth/demo-token';
+import { getSessionUser } from '@/lib/auth/session';
+import { avatarPublicUrl, AVATAR_BUCKET, AVATAR_MAX_BYTES, AVATAR_MIME_EXTENSIONS, isAvatarPath } from '@/lib/supabase/storage';
 import {
   approveProfile,
   changeProfileRole,
@@ -37,14 +39,22 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { countActiveAdmins, getPortalProfileByEmail, getPortalProfileById } from '@/lib/users';
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
+  managedProfileSchema,
+  ownProfileSchema,
+  provisionSchema,
   reauthSchema,
   registerSchema,
   resetPasswordSchema,
   roleChangeSchema,
+  type ChangePasswordValues,
   type ForgotPasswordValues,
   type LoginValues,
+  type ManagedProfileValues,
+  type OwnProfileValues,
+  type ProvisionValues,
   type ReauthValues,
   type RegisterValues,
   type ResetPasswordValues,
@@ -872,5 +882,318 @@ export async function sendUserPasswordReset(userId: string): Promise<AdminAction
   } catch {
     return { error: messages.actionFailed };
   }
+  return { ok: true };
+}
+
+/**
+ * Governance provisions a verified account directly — the new official skips
+ * the pending queue. Permissions: only the Provincial Director can provision
+ * Provincial Directors and Technical Officers; Administrators can provision
+ * district Administrators for their own district only.
+ */
+export async function provisionAccount(values: ProvisionValues): Promise<AdminActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { error: messages.actionFailed };
+
+  const parsed = provisionSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? messages.validationFailed };
+  }
+
+  const { fullName, role, phone, email, password } = parsed.data;
+  const district =
+    role === 'provincial_director' ? '' : (parsed.data.district ?? '').trim();
+
+  const self = await getSessionUser();
+  if (!self) return { error: messages.actionFailed };
+
+  if (self.role === 'admin') {
+    if (role !== 'admin') return { error: 'District Administrators can only add Administrators.' };
+    if (district !== self.district) {
+      return { error: 'You can only add Administrators for your own district.' };
+    }
+  }
+
+  if (await getPortalProfileByEmail(email)) {
+    return { error: 'An account with this email already exists.' };
+  }
+
+  const designation = district
+    ? `${ROLE_LABEL[role]} — ${district}`
+    : ROLE_LABEL[role];
+
+  if (isDemoMode()) {
+    const profile = registerProfile({ fullName, email, password, phone, role, district });
+    approveProfile(profile.id, { adminId: admin.id, role, district });
+  } else {
+    const service = createAdminClient();
+    if (!service) return { error: CONFIG_ERROR };
+
+    const { data, error } = await service.auth.admin.createUser({
+      email: email.toLowerCase(),
+      password,
+      email_confirm: true,
+      app_metadata: { role },
+      user_metadata: { full_name: fullName, phone, designation, role, district },
+    });
+    if (error || !data.user) {
+      return { error: 'Unable to create the account. The email may already be registered.' };
+    }
+
+    const { error: profileError } = await service.from('profiles').upsert({
+      id: data.user.id,
+      email: email.toLowerCase(),
+      full_name: fullName,
+      phone,
+      designation,
+      district: district || null,
+      role,
+      status: 'active',
+      failed_attempts: 0,
+      last_failed_at: null,
+      blocked_at: null,
+      blocked_reason: null,
+      approved_by: admin.id,
+      approved_at: new Date().toISOString(),
+    });
+    if (profileError) {
+      await service.auth.admin.deleteUser(data.user.id);
+      return { error: messages.actionFailed };
+    }
+  }
+
+  const { ip, userAgent } = await requestMeta();
+  await recordAuthEvent('account_approved', { email: email.toLowerCase(), ip, userAgent });
+
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/users');
+  revalidatePath('/admin/dashboard');
+  return { ok: true };
+}
+
+/** The Provincial Director edits an Administrator or Technical Officer profile. */
+export async function updateManagedProfile(values: ManagedProfileValues): Promise<AdminActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { error: messages.actionFailed };
+
+  const parsed = managedProfileSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? messages.validationFailed };
+  }
+
+  const self = await getSessionUser();
+  if (!self || self.role !== 'provincial_director') {
+    return { error: 'Only the Provincial Director can edit staff profiles.' };
+  }
+
+  const target = await getPortalProfileById(parsed.data.userId);
+  if (!target) return { error: messages.actionFailed };
+  if (target.id === self.id || target.role === 'provincial_director') {
+    return { error: 'Provincial Director accounts cannot be edited here.' };
+  }
+
+  const district = parsed.data.district;
+  const designation =
+    parsed.data.designation?.trim() ||
+    (district ? `${ROLE_LABEL[target.role]} — ${district}` : ROLE_LABEL[target.role]);
+
+  if (isDemoMode()) {
+    const profile = findProfileById(target.id);
+    if (!profile) return { error: messages.actionFailed };
+    profile.fullName = parsed.data.fullName;
+    profile.phone = parsed.data.phone;
+    profile.district = district;
+    profile.designation = designation;
+  } else {
+    const service = createAdminClient();
+    if (!service) return { error: CONFIG_ERROR };
+
+    const { error } = await service
+      .from('profiles')
+      .update({
+        full_name: parsed.data.fullName,
+        phone: parsed.data.phone,
+        district,
+        designation,
+      })
+      .eq('id', target.id);
+    if (error) return { error: messages.actionFailed };
+
+    await service.auth.admin.updateUserById(target.id, {
+      user_metadata: { full_name: parsed.data.fullName, phone: parsed.data.phone, district },
+    });
+  }
+
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/users');
+  return { ok: true };
+}
+
+/** A signed-in official updates their own staff details. */
+export async function updateOwnProfile(values: OwnProfileValues): Promise<AdminActionResult> {
+  const user = await getSessionUser();
+  if (!user) return { error: messages.sessionExpired };
+
+  const parsed = ownProfileSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? messages.validationFailed };
+  }
+
+  const district =
+    user.role === 'provincial_director'
+      ? ''
+      : (parsed.data.district ?? user.district).trim();
+  const designation = district
+    ? `${ROLE_LABEL[user.role]} — ${district}`
+    : ROLE_LABEL[user.role];
+
+  if (isDemoMode()) {
+    const profile = findProfileById(user.id);
+    if (!profile) return { error: messages.actionFailed };
+    profile.fullName = parsed.data.fullName;
+    profile.phone = parsed.data.phone;
+    profile.district = district;
+    profile.designation = designation;
+  } else {
+    if (!isSupabaseConfigured()) return { error: CONFIG_ERROR };
+    const service = createAdminClient();
+    if (!service) return { error: CONFIG_ERROR };
+
+    const { error } = await service
+      .from('profiles')
+      .update({
+        full_name: parsed.data.fullName,
+        phone: parsed.data.phone,
+        district: district || null,
+        designation,
+      })
+      .eq('id', user.id);
+    if (error) return { error: messages.actionFailed };
+
+    await service.auth.admin.updateUserById(user.id, {
+      user_metadata: { full_name: parsed.data.fullName, phone: parsed.data.phone, district },
+    });
+  }
+
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/profile');
+  revalidatePath('/officer/profile');
+  revalidatePath('/admin/dashboard');
+  revalidatePath('/officer/dashboard');
+  return { ok: true };
+}
+
+/** Change the signed-in official's password after verifying the current one. */
+export async function changeOwnPassword(values: ChangePasswordValues): Promise<AuthActionResult> {
+  const user = await getSessionUser();
+  if (!user) return { error: messages.sessionExpired };
+
+  const parsed = changePasswordSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? messages.validationFailed };
+  }
+
+  if (isDemoMode()) {
+    const profile = findProfileById(user.id);
+    if (!profile) return { error: messages.actionFailed };
+    if (profile.password !== parsed.data.current) {
+      return { error: 'The current password you entered is incorrect.' };
+    }
+    profile.password = parsed.data.password;
+  } else {
+    if (!isSupabaseConfigured()) return { error: CONFIG_ERROR };
+    const supabase = await createClient();
+    const { error: verifyError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: parsed.data.current,
+    });
+    if (verifyError || !supabase) {
+      return { error: 'The current password you entered is incorrect.' };
+    }
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: parsed.data.password,
+    });
+    if (updateError) return { error: messages.actionFailed };
+  }
+
+  const { ip, userAgent } = await requestMeta();
+  await recordAuthEvent('password_changed', {
+    userId: user.id,
+    email: user.email,
+    ip,
+    userAgent,
+  });
+  return { ok: true };
+}
+
+/** Upload (or replace) the signed-in official's avatar in the public avatars bucket. */
+export async function uploadAvatar(formData: FormData): Promise<
+  { error?: string; ok?: true; avatarUrl?: string | null }
+> {
+  const user = await getSessionUser();
+  if (!user) return { error: messages.sessionExpired };
+  if (isDemoMode()) {
+    return { error: 'Avatar uploads require the Supabase Storage deployment.' };
+  }
+  if (!isServiceRoleConfigured()) return { error: CONFIG_ERROR };
+
+  const file = formData.get('avatar');
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: 'Choose an image to upload.' };
+  }
+  if (file.size > AVATAR_MAX_BYTES) {
+    return { error: 'Use an image of 2 MB or smaller.' };
+  }
+  const extension = AVATAR_MIME_EXTENSIONS[file.type];
+  if (!extension) return { error: 'Use a PNG, JPG, WebP or GIF image.' };
+
+  const service = createAdminClient();
+  if (!service) return { error: CONFIG_ERROR };
+
+  const path = `${user.id}/${Date.now()}.${extension}`;
+  const { error: uploadError } = await service.storage
+    .from(AVATAR_BUCKET)
+    .upload(path, await file.arrayBuffer(), { contentType: file.type, upsert: false });
+  if (uploadError) return { error: 'Upload failed. Try again.' };
+
+  const previous = (await getSessionUser()) ?? user;
+  const previousPath = isAvatarPath(previous.avatarPath) ? previous.avatarPath : null;
+  const { error: metadataError } = await service.auth.admin.updateUserById(user.id, {
+    user_metadata: { avatar_path: path },
+  });
+  if (metadataError) {
+    await service.storage.from(AVATAR_BUCKET).remove([path]);
+    return { error: messages.actionFailed };
+  }
+
+  if (previousPath && previousPath !== path) {
+    await service.storage.from(AVATAR_BUCKET).remove([previousPath]);
+  }
+
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/profile');
+  revalidatePath('/officer/profile');
+  return { ok: true, avatarUrl: avatarPublicUrl(path) };
+}
+
+/** Remove the signed-in official's avatar. */
+export async function removeAvatar(): Promise<{ error?: string; ok?: true }> {
+  const user = await getSessionUser();
+  if (!user) return { error: messages.sessionExpired };
+  if (isDemoMode()) return { error: 'Avatar uploads require the Supabase Storage deployment.' };
+  if (!isServiceRoleConfigured()) return { error: CONFIG_ERROR };
+
+  const path = isAvatarPath(user.avatarPath) ? user.avatarPath : null;
+  const service = createAdminClient();
+  if (!service) return { error: CONFIG_ERROR };
+
+  if (path) await service.storage.from(AVATAR_BUCKET).remove([path]);
+  await service.auth.admin.updateUserById(user.id, {
+    user_metadata: { avatar_path: null },
+  });
+
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/profile');
+  revalidatePath('/officer/profile');
   return { ok: true };
 }

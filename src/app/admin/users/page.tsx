@@ -36,8 +36,9 @@ export default async function AdminUsersPage() {
             User Management
           </h1>
           <p className="mt-1.5 max-w-[620px] text-[12.5px] leading-relaxed text-neutral-500">
-            Approve account requests, control portal roles and manage blocked accounts. Access
-            changes apply from the officer&rsquo;s next request.
+            {user.role === 'provincial_director'
+              ? 'Register Provincial Directors, Administrators and Technical Officers, approve account requests and control the full account lifecycle. Every change is audited.'
+              : 'View the administrator directory and register new administrators for your district. Approvals and lifecycle controls rest with the Provincial Director.'}
           </p>
         </div>
 
@@ -55,6 +56,8 @@ export default async function AdminUsersPage() {
       <UserManagement
         profiles={profiles}
         currentUserId={user.id}
+        currentRole={user.role}
+        currentDistrict={user.district}
         activeAdminCount={activeAdminCount}
       />
     </div>

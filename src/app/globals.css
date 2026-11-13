@@ -63,13 +63,13 @@
   --portal-navy: #1e3a8a;
   --portal-navy-soft: #2563eb;
   --portal-navy-line: #3b82f6;
-  --portal-canvas: #f5f7fd;
-  --portal-ink: #0f172a;
-  --portal-line: #e4eaf5;
-  --portal-input: #f4f7fc;
+  --portal-canvas: #f4f7fe;
+  --portal-ink: #1b2559;
+  --portal-line: #e0e5f2;
+  --portal-input: #f4f7fe;
   --portal-surface: #ffffff;
   --portal-sidebar: #ffffff;
-  --portal-muted: #64748b;
+  --portal-muted: #a3aed0;
 }
 
 .dark {
@@ -130,16 +130,16 @@
   --color-danger-800: #fecaca;
   --color-danger-900: #fee2e2;
 
-  --portal-navy: #0a1222;
-  --portal-navy-soft: #111c31;
+  --portal-navy: #0b1437;
+  --portal-navy-soft: #111c44;
   --portal-navy-line: #1f2c48;
-  --portal-canvas: #070b16;
-  --portal-ink: #eef2ff;
-  --portal-line: #1e2740;
-  --portal-input: #111b2f;
-  --portal-surface: #0d1526;
-  --portal-sidebar: #0a1222;
-  --portal-muted: #94a3b8;
+  --portal-canvas: #070f2e;
+  --portal-ink: #ffffff;
+  --portal-line: #1f2c48;
+  --portal-input: #0b1437;
+  --portal-surface: #111c44;
+  --portal-sidebar: #0b1437;
+  --portal-muted: #a3aed0;
 }
 
 @layer base {
@@ -150,6 +150,9 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    font-feature-settings: 'kern' !important;
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.2px;
   }
 
   body {

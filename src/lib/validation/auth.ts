@@ -94,8 +94,69 @@ export const rejectSchema = z.object({
   reason: z.string().trim().max(240).optional(),
 });
 
+export const fullNameSchema = z
+  .string()
+  .trim()
+  .min(3, 'Enter the full name as it appears in departmental records.')
+  .max(120, 'Use 120 characters or fewer.')
+  .regex(/^[A-Za-z .'-]+$/, 'Use letters, spaces, apostrophes and hyphens only.');
+
+/**
+ * Provisioning a verified account straight from governance — same validation
+ * as the public registration form, minus the terms checkbox.
+ */
+export const provisionSchema = z
+  .object({
+    fullName: fullNameSchema,
+    role: z.enum(ROLES, { message: 'Select a portal role.' }),
+    district: z.enum(DISTRICTS, { message: 'Select a district.' }).optional(),
+    phone: mobileSchema,
+    email: officialEmailSchema,
+    password: newPasswordSchema,
+    confirm: z.string().min(1, 'Confirm the password.'),
+  })
+  .refine(
+    (values) => values.role === 'provincial_director' || Boolean(values.district),
+    { path: ['district'], message: 'Select the district office.' },
+  )
+  .refine((values) => values.password === values.confirm, {
+    path: ['confirm'],
+    message: 'Passwords do not match.',
+  });
+
+/** Provincial Director editing an admin or officer profile. */
+export const managedProfileSchema = z.object({
+  userId: z.string().min(1),
+  fullName: fullNameSchema,
+  designation: z.string().trim().max(160, 'Use 160 characters or fewer.').optional(),
+  phone: mobileSchema,
+  district: z.enum(DISTRICTS, { message: 'Select a district.' }),
+});
+
+/** A signed-in official editing their own staff details. */
+export const ownProfileSchema = z.object({
+  fullName: fullNameSchema,
+  phone: mobileSchema,
+  district: z.enum(DISTRICTS, { message: 'Select your district.' }).optional(),
+});
+
+export const changePasswordSchema = z
+  .object({
+    current: z.string().min(1, 'Enter your current password.'),
+    password: newPasswordSchema,
+    confirm: z.string().min(1, 'Confirm the new password.'),
+  })
+  .refine((values) => values.password === values.confirm, {
+    path: ['confirm'],
+    message: 'Passwords do not match.',
+  });
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export type RegisterValues = z.infer<typeof registerSchema>;
 export type ReauthValues = z.infer<typeof reauthSchema>;
+export type ProvisionValues = z.infer<typeof provisionSchema>;
+export type ManagedProfileValues = z.infer<typeof managedProfileSchema>;
+export type OwnProfileValues = z.infer<typeof ownProfileSchema>;
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;

@@ -144,12 +144,20 @@ Every field is validated on the client and re-validated on the server:
    `supabase/migrations/202611130002_roles_districts.sql`. Run section 1 of the
    second migration (`ALTER TYPE … ADD VALUE 'provincial_director'`) on its own
    before the rest.
-3. Bootstrap the first Provincial Director: create
-   `jayasuriya@spid.gov.lk` under **Authentication → Users**, then run the
-   commented bootstrap block at the end of
-   `202611130002_roles_districts.sql` (it grants
-   `app_metadata.role = "provincial_director"` and creates an active
-   province-wide profile). Without this step nobody can approve anyone.
+3. Seed the first identities (Provincial Director, Administrators, Technical
+   Officers and lifecycle test cases):
+
+   ```bash
+   npm run seed:accounts
+   ```
+
+   The script creates confirmed Supabase Auth users and upserts the matching
+   `profiles` rows (roles, districts, active/pending/blocked status). It is
+   idempotent and only talks to the server — the secret key never reaches the
+   browser. Alternatively create `jayasuriya@spid.gov.lk` manually under
+   **Authentication → Users** and run the commented bootstrap block at the end
+   of `202611130002_roles_districts.sql`; without a Provincial Director nobody
+   can approve anyone. **Delete the seeded accounts before production.**
 4. Set **Site URL** and add `/auth/callback` to the redirect allow-list — it is
    used for confirmation and password-reset links.
 5. In **Authentication → Sessions**, set the session time-to-live to at least

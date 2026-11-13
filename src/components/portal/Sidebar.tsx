@@ -20,10 +20,13 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState, useTransition } from 'react';
 import { signOut, signOutEverywhere } from '@/lib/auth/actions';
 import { isAdminRole, ROLE_LABEL, ROLE_SCOPE } from '@/lib/auth/roles';
 import type { SessionUser } from '@/lib/auth/types';
-import { cn, initials } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { Avatar } from './Avatar';
+import { Modal } from '@/components/ui/Modal';
 
 type NavItem = {
   label: string;
@@ -93,6 +96,9 @@ export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps)
     user.role === 'provincial_director' || !user.district
       ? ROLE_LABEL[user.role]
       : `${ROLE_LABEL[user.role]} · ${user.district}`;
+  const profileHref = isAdminRole(user.role) ? '/admin/profile' : '/officer/profile';
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [signingOut, startSignOut] = useTransition();
 
   return (
     <>
@@ -222,44 +228,86 @@ export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps)
         </nav>
 
         <div className="border-t border-portal-line p-3">
-          <div className="flex items-center gap-2.5 rounded-xl border border-portal-line bg-portal-input px-3 py-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-tertiary-500 font-mono text-[11px] font-semibold text-white">
-              {initials(user.fullName)}
-            </span>
+          <div className="flex items-center gap-2.5 rounded-2xl border border-portal-line bg-white px-3 py-2.5 shadow-card dark:bg-portal-surface">
+            <Avatar name={user.fullName} url={user.avatarUrl} size={36} />
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-semibold text-portal-ink">{user.fullName}</p>
+              <p className="truncate font-heading text-[11.5px] font-semibold text-portal-ink">
+                {user.fullName}
+              </p>
               <p className="truncate text-[8.5px] uppercase tracking-[0.08em] text-neutral-500">
                 {roleLine}
               </p>
             </div>
-            <Settings className="ml-auto h-4 w-4 shrink-0 text-neutral-300" strokeWidth={1.8} />
+            <Link
+              href={profileHref}
+              aria-label="Profile settings"
+              className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-portal-input hover:text-primary-600"
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.8} />
+            </Link>
           </div>
 
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-danger-200 bg-danger-50 text-[11.5px] font-semibold text-danger-700 transition-colors hover:border-danger-300 hover:bg-danger-100 dark:bg-danger-50"
-            >
-              <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
-              Sign out
-            </button>
-          </form>
-
-          <form action={signOutEverywhere}>
-            <button
-              type="submit"
-              className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl px-2.5 py-2 text-[10px] text-neutral-500 transition-colors hover:bg-portal-input hover:text-portal-ink"
-            >
-              <Globe2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-              Sign out everywhere
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={() => setConfirmLogout(true)}
+            className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-danger-200 bg-danger-50 text-[11.5px] font-semibold text-danger-700 transition-colors hover:border-danger-300 hover:bg-danger-100 dark:bg-danger-50"
+          >
+            <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
+            Sign out
+          </button>
 
           <p className="mt-2 px-2 text-center text-[7.5px] uppercase leading-[1.6] tracking-[0.08em] text-neutral-400">
             Restricted system · Computer Crimes Act No. 24 of 2007
           </p>
         </div>
       </aside>
+
+      <Modal
+        open={confirmLogout}
+        tone="danger"
+        title="Confirm Logout"
+        description="Are you sure you want to log out of your account? Unsaved changes on open pages will be lost."
+        onClose={() => setConfirmLogout(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmLogout(false)}
+              className="h-9 rounded-xl border border-portal-line bg-white px-4 text-[11.5px] font-semibold text-neutral-600 transition-colors hover:bg-portal-input dark:bg-portal-surface"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => startSignOut(async () => { setConfirmLogout(false); await signOutEverywhere(); })}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-portal-line px-4 text-[11.5px] font-semibold text-neutral-600 transition-colors hover:bg-portal-input disabled:opacity-50"
+            >
+              <Globe2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+              Everywhere
+            </button>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => startSignOut(async () => { setConfirmLogout(false); await signOut(); })}
+              className="flex h-9 items-center gap-1.5 rounded-xl bg-danger-600 px-4 text-[11.5px] font-semibold text-white transition-colors hover:bg-danger-700 disabled:opacity-50"
+            >
+              <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
+              {signingOut ? 'Signing out…' : 'Logout'}
+            </button>
+          </>
+        }
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger-100 text-danger-600 dark:bg-danger-50">
+            <LogOut className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <p className="text-[12px] leading-relaxed text-neutral-600">
+            You are signed in as <span className="font-semibold text-portal-ink">{user.fullName}</span>{' '}
+            ({roleLine}). Signing out ends this session and returns you to the official portal login.
+          </p>
+        </div>
+      </Modal>
     </>
   );
 }

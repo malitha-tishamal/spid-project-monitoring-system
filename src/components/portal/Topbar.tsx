@@ -3,7 +3,7 @@
 import { Bell, CalendarDays, Menu, Search } from 'lucide-react';
 import { ROLE_LABEL } from '@/lib/auth/roles';
 import type { SessionUser } from '@/lib/auth/types';
-import { initials } from '@/lib/utils';
+import { Avatar } from './Avatar';
 
 type TopbarProps = {
   user: SessionUser;
@@ -20,7 +20,7 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-portal-line bg-white/95 backdrop-blur dark:bg-portal-surface/95">
-      <div className="flex h-[72px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="flex h-[76px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={onMenu}
@@ -31,20 +31,20 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
         </button>
 
         <div className="min-w-0">
-          <p className="hidden text-[8px] uppercase tracking-[0.16em] text-neutral-400 sm:block">
+          <p className="hidden text-[9px] uppercase tracking-[0.16em] text-neutral-400 sm:block">
             SPID Progress Management System
           </p>
-          <h1 className="truncate font-heading text-[14px] font-semibold leading-tight text-portal-ink">
+          <h1 className="truncate font-heading text-[19px] font-bold leading-tight text-portal-ink">
             {pageTitle}
           </h1>
-          <p className="truncate text-[9px] leading-tight text-primary-600 md:hidden">
+          <p className="truncate text-[9.5px] leading-tight text-primary-600 md:hidden">
             Hello, {user.fullName} · {scope}
           </p>
         </div>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <div className="mr-1 hidden text-right md:block">
-            <p className="max-w-[230px] truncate text-[12px] font-semibold leading-tight text-portal-ink">
+            <p className="max-w-[230px] truncate font-heading text-[12.5px] font-semibold leading-tight text-portal-ink">
               Hello, {user.fullName}
             </p>
             <p className="truncate text-[8.5px] uppercase tracking-[0.1em] text-primary-600 dark:text-primary-400">
@@ -76,9 +76,7 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
             <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-danger-500 ring-2 ring-white dark:ring-portal-surface" />
           </button>
 
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-tertiary-500 font-mono text-[10.5px] font-semibold text-white">
-            {initials(user.fullName)}
-          </span>
+          <Avatar name={user.fullName} url={user.avatarUrl} size={38} />
         </div>
       </div>
     </header>

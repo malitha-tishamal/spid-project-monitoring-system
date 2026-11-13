@@ -11,7 +11,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/dashboard': 'Provincial Overview',
   '/admin/users': 'User Management',
   '/admin/audit-log': 'Audit & Compliance',
+  '/admin/profile': 'Profile Management',
   '/officer/dashboard': 'Field Operations',
+  '/officer/profile': 'Profile Management',
 };
 
 type PortalShellProps = {

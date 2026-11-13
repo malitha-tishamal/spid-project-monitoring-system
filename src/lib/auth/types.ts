@@ -7,5 +7,10 @@ export type SessionUser = {
   role: Role;
   district: string;
   designation: string;
+  phone: string;
+  /** Server-written Supabase Storage object key, e.g. `<uuid>/<epoch>.png`. */
+  avatarPath?: string | null;
+  /** Public URL for avatarPath, already validated; null when absent. */
+  avatarUrl?: string | null;
   auth: 'supabase' | 'demo';
 };

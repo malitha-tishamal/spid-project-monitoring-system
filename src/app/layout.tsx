@@ -1,21 +1,21 @@
 import type { Metadata, Viewport } from 'next';
-import { IBM_Plex_Sans, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
+import { DM_Sans, JetBrains_Mono, Poppins } from 'next/font/google';
 import { Suspense, type ReactNode } from 'react';
 import { AuthToasts } from '@/components/auth/AuthToasts';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Toaster } from '@/components/ui/Toaster';
 import './globals.css';
 
-const heading = Space_Grotesk({
+const heading = Poppins({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '500', '600', '700', '800'],
   variable: '--font-heading',
   display: 'swap',
 });
 
-const body = IBM_Plex_Sans({
+const body = DM_Sans({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-body',
   display: 'swap',
 });
