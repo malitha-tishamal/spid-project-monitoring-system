@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const ACCENTS = {
-  primary: { border: 'border-t-primary-600', tile: 'bg-primary-50 text-primary-600' },
-  secondary: { border: 'border-t-secondary-500', tile: 'bg-secondary-50 text-secondary-600' },
-  tertiary: { border: 'border-t-tertiary-500', tile: 'bg-tertiary-50 text-tertiary-600' },
-  neutral: { border: 'border-t-neutral-400', tile: 'bg-neutral-100 text-neutral-600' },
-  danger: { border: 'border-t-danger-600', tile: 'bg-danger-50 text-danger-600' },
+  primary: { tile: 'bg-primary-50 text-primary-600 dark:bg-primary-950/50 dark:text-primary-300' },
+  secondary: { tile: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300' },
+  tertiary: { tile: 'bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-300' },
+  neutral: { tile: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+  danger: { tile: 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300' },
 } as const;
 
 export type StatAccent = keyof typeof ACCENTS;
@@ -32,52 +32,53 @@ export function StatCard({
   icon,
   accent = 'primary',
 }: StatCardProps) {
-  const tone = ACCENTS[accent];
+  const tone = ACCENTS[accent] ?? ACCENTS.primary;
 
   return (
-    <article
-      className={cn(
-        'relative border border-t-2 border-portal-line bg-white p-4 shadow-card',
-        tone.border,
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="label-mono text-[9px] text-neutral-500">{label}</p>
-        <span
-          className={cn(
-            'flex h-7 w-7 shrink-0 items-center justify-center rounded-sm',
-            tone.tile,
-          )}
-        >
-          {icon}
-        </span>
+    <article className="card-modern flex items-center gap-4 p-4 sm:p-5 hover:shadow-lift transition-all">
+      <div
+        className={cn(
+          'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm',
+          tone.tile,
+        )}
+      >
+        {icon}
       </div>
 
-      <p className="mt-3 font-heading text-[26px] font-semibold leading-none tracking-[-0.01em] text-portal-ink sm:text-[28px]">
-        {value}
-        {unit ? (
-          <span className="ml-1.5 text-[11px] font-medium tracking-normal text-neutral-400">
-            {unit}
-          </span>
-        ) : null}
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+          {label}
+        </p>
 
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-portal-line pt-2.5">
-        <span className="truncate text-[10px] text-neutral-500">{detail}</span>
-        {delta ? (
-          <span
-            className={cn(
-              'shrink-0 font-mono text-[8.5px] font-medium uppercase tracking-[0.05em]',
-              deltaTone === 'down'
-                ? 'text-danger-600'
-                : deltaTone === 'flat'
-                  ? 'text-neutral-500'
-                  : 'text-secondary-700',
-            )}
-          >
-            {delta}
-          </span>
-        ) : null}
+        <div className="mt-1 flex items-baseline gap-2">
+          <p className="font-heading text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-[26px]">
+            {value}
+            {unit ? (
+              <span className="ml-1 text-xs font-bold text-slate-600 dark:text-slate-400">
+                {unit}
+              </span>
+            ) : null}
+          </p>
+
+          {delta ? (
+            <span
+              className={cn(
+                'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold',
+                deltaTone === 'down'
+                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                  : deltaTone === 'flat'
+                    ? 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200',
+              )}
+            >
+              {delta}
+            </span>
+          ) : null}
+        </div>
+
+        <p className="mt-1 truncate text-xs font-semibold text-slate-700 dark:text-slate-300">
+          {detail}
+        </p>
       </div>
     </article>
   );

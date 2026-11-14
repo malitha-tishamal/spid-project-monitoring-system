@@ -5,27 +5,31 @@
 :root {
   color-scheme: light;
 
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+  --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
 
-  --color-secondary-50: #f0fdfa;
-  --color-secondary-100: #ccfbf1;
-  --color-secondary-200: #99f6e4;
-  --color-secondary-300: #5eead4;
-  --color-secondary-400: #2dd4bf;
-  --color-secondary-500: #14b8a6;
-  --color-secondary-600: #0d9488;
-  --color-secondary-700: #0f766e;
-  --color-secondary-800: #115e59;
-  --color-secondary-900: #134e4a;
+  --color-primary-50: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --color-primary-200: #c7d2fe;
+  --color-primary-300: #a5b4fc;
+  --color-primary-400: #818cf8;
+  --color-primary-500: #6366f1;
+  --color-primary-600: #3838e7;
+  --color-primary-700: #2e2ed3;
+  --color-primary-800: #2626b5;
+  --color-primary-900: #1b1b87;
+
+  --color-secondary-50: #ecfdf5;
+  --color-secondary-100: #d1fae5;
+  --color-secondary-200: #a7f3d0;
+  --color-secondary-300: #6ee7b7;
+  --color-secondary-400: #34d399;
+  --color-secondary-500: #10b981;
+  --color-secondary-600: #059669;
+  --color-secondary-700: #047857;
+  --color-secondary-800: #065f46;
+  --color-secondary-900: #064e3b;
 
   --color-tertiary-50: #f0f9ff;
   --color-tertiary-100: #e0f2fe;
@@ -39,85 +43,93 @@
   --color-tertiary-900: #0c4a6e;
 
   --color-neutral-50: #f8fafc;
-  --color-neutral-100: #f1f3f9;
-  --color-neutral-200: #e5e8f0;
-  --color-neutral-300: #cbd2e1;
-  --color-neutral-400: #98a2b8;
-  --color-neutral-500: #6b7794;
-  --color-neutral-600: #4c5675;
-  --color-neutral-700: #3a4360;
-  --color-neutral-800: #2b3350;
-  --color-neutral-900: #1b2139;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
 
-  --color-danger-50: #fef2f2;
-  --color-danger-100: #fee2e2;
-  --color-danger-200: #fecaca;
-  --color-danger-300: #fca5a5;
-  --color-danger-400: #f87171;
-  --color-danger-500: #ef4444;
-  --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
-  --color-danger-800: #991b1b;
-  --color-danger-900: #7f1d1d;
+  --color-danger-50: #fff1f2;
+  --color-danger-100: #ffe4e6;
+  --color-danger-200: #fecdd3;
+  --color-danger-300: #fda4af;
+  --color-danger-400: #fb7185;
+  --color-danger-500: #ff4d4d;
+  --color-danger-600: #f43f5e;
+  --color-danger-700: #e11d48;
+  --color-danger-800: #be123c;
+  --color-danger-900: #9f1239;
 
-  --portal-navy: #1e3a8a;
-  --portal-navy-soft: #2563eb;
-  --portal-navy-line: #3b82f6;
+  --portal-navy: #0f172a;
+  --portal-navy-soft: #1e293b;
+  --portal-navy-line: #cbd5e1;
   --portal-canvas: #f4f7fe;
-  --portal-ink: #1b2559;
-  --portal-line: #e0e5f2;
+  --portal-ink: #0f172a;
+  --portal-line: #e2e8f0;
   --portal-input: #f4f7fe;
   --portal-surface: #ffffff;
   --portal-sidebar: #ffffff;
-  --portal-muted: #a3aed0;
+  --portal-muted: #475569;
+  --portal-subtext: #1e293b;
+  --portal-brand: #3838e7;
+  --portal-brand-active: #2e2ed3;
+  --portal-logout: #ff4d4d;
 }
 
 .dark {
   color-scheme: dark;
 
-  --color-primary-50: #0b1b33;
-  --color-primary-100: #10284a;
-  --color-primary-200: #163e70;
-  --color-primary-300: #1d55a3;
-  --color-primary-400: #3b82f6;
-  --color-primary-500: #60a5fa;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #93c5fd;
-  --color-primary-800: #bfdbfe;
-  --color-primary-900: #dbeafe;
+  --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
 
-  --color-secondary-50: #0c2a28;
-  --color-secondary-100: #103a37;
-  --color-secondary-200: #115e59;
-  --color-secondary-300: #2dd4bf;
-  --color-secondary-400: #5eead4;
-  --color-secondary-500: #14b8a6;
-  --color-secondary-600: #14b8a6;
-  --color-secondary-700: #5eead4;
-  --color-secondary-800: #99f6e4;
-  --color-secondary-900: #ccfbf1;
+  --color-primary-50: #111a45;
+  --color-primary-100: #182563;
+  --color-primary-200: #203185;
+  --color-primary-300: #2c42b3;
+  --color-primary-400: #384ee1;
+  --color-primary-500: #586eff;
+  --color-primary-600: #4318ff;
+  --color-primary-700: #7551ff;
+  --color-primary-800: #9a7eff;
+  --color-primary-900: #c2b0ff;
 
-  --color-tertiary-50: #0b2438;
-  --color-tertiary-100: #0c3149;
-  --color-tertiary-200: #0b4a6b;
-  --color-tertiary-300: #38bdf8;
-  --color-tertiary-400: #7dd3fc;
+  --color-secondary-50: #064e3b;
+  --color-secondary-100: #065f46;
+  --color-secondary-200: #047857;
+  --color-secondary-300: #059669;
+  --color-secondary-400: #10b981;
+  --color-secondary-500: #34d399;
+  --color-secondary-600: #10b981;
+  --color-secondary-700: #34d399;
+  --color-secondary-800: #6ee7b7;
+  --color-secondary-900: #d1fae5;
+
+  --color-tertiary-50: #0c4a6e;
+  --color-tertiary-100: #075985;
+  --color-tertiary-200: #0369a1;
+  --color-tertiary-300: #0284c7;
+  --color-tertiary-400: #0ea5e9;
   --color-tertiary-500: #38bdf8;
   --color-tertiary-600: #38bdf8;
   --color-tertiary-700: #7dd3fc;
   --color-tertiary-800: #bae6fd;
   --color-tertiary-900: #e0f2fe;
 
-  --color-neutral-50: #0b1220;
-  --color-neutral-100: #101a2e;
-  --color-neutral-200: #1b2740;
+  --color-neutral-50: #0b1437;
+  --color-neutral-100: #111c44;
+  --color-neutral-200: #1f2c48;
   --color-neutral-300: #2b3a58;
   --color-neutral-400: #7f8ba6;
-  --color-neutral-500: #a2adc4;
+  --color-neutral-500: #a3aed0;
   --color-neutral-600: #c3cde0;
   --color-neutral-700: #d7dfee;
   --color-neutral-800: #e6ecf7;
-  --color-neutral-900: #f4f7fd;
+  --color-neutral-900: #ffffff;
 
   --color-danger-50: #2a1013;
   --color-danger-100: #3b1417;
@@ -133,13 +145,17 @@
   --portal-navy: #0b1437;
   --portal-navy-soft: #111c44;
   --portal-navy-line: #1f2c48;
-  --portal-canvas: #070f2e;
+  --portal-canvas: #0b1437;
   --portal-ink: #ffffff;
   --portal-line: #1f2c48;
-  --portal-input: #0b1437;
+  --portal-input: #0f1b4c;
   --portal-surface: #111c44;
-  --portal-sidebar: #0b1437;
-  --portal-muted: #a3aed0;
+  --portal-sidebar: #111c44;
+  --portal-muted: #cbd5e1;
+  --portal-subtext: #f1f5f9;
+  --portal-brand: #7551ff;
+  --portal-brand-active: #586eff;
+  --portal-logout: #ff4d4d;
 }
 
 @layer base {
@@ -209,11 +225,31 @@
   }
 
   .official-table th {
-    @apply label-mono whitespace-nowrap px-4 py-3 text-left font-medium;
+    @apply whitespace-nowrap px-4 py-3.5 text-left text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted border-b border-portal-line;
   }
 
   .official-table td {
-    @apply border-t border-portal-line px-4 py-3.5 align-middle text-[13px];
+    @apply border-b border-portal-line px-4 py-3.5 align-middle text-[12.5px] text-portal-ink font-medium;
+  }
+
+  .card-modern {
+    @apply rounded-2xl border border-portal-line bg-portal-surface shadow-card transition-all;
+  }
+
+  .tab-pill-active {
+    @apply rounded-full bg-primary-600 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-all;
+  }
+
+  .tab-pill-inactive {
+    @apply rounded-full border border-portal-line bg-portal-surface px-4 py-1.5 text-xs font-semibold text-portal-subtext transition-all hover:bg-neutral-100 hover:text-portal-ink;
+  }
+
+  .btn-logout {
+    @apply flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-danger-500 text-xs font-bold uppercase tracking-wider text-white shadow-logout transition-all hover:bg-danger-600 active:scale-[0.98];
+  }
+
+  .btn-brand {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2 text-xs font-bold text-white shadow-glow transition-all hover:bg-primary-700 active:scale-[0.98];
   }
 }
 

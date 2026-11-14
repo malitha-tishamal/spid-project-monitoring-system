@@ -68,14 +68,18 @@ export function PortalShell({
           <div className="mx-auto w-full max-w-[1480px]">{children}</div>
         </main>
 
-        <footer className="border-t border-portal-line bg-white px-4 py-4 dark:bg-portal-surface sm:px-6 lg:px-8">
-          <div className="mx-auto flex w-full max-w-[1480px] flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] text-neutral-400">
-              © 2026 Southern Provincial Irrigation Department · SPID Progress Management System v1.0
+        <footer className="mt-auto border-t border-portal-line bg-transparent px-4 py-5 sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1480px] flex-wrap items-center justify-between gap-3 text-xs text-portal-muted">
+            <p>
+              © 2026 Southern Provincial Irrigation Department. All rights reserved. • Secure Archival &amp; Monitoring Portal
             </p>
-            <p className="font-mono text-[7.5px] uppercase tracking-[0.12em] text-neutral-400">
-              Official Use Only · Data Classification: OFFICIAL
-            </p>
+            <div className="flex items-center gap-4 text-xs font-medium text-portal-subtext">
+              <span className="hover:text-primary-600 transition-colors cursor-pointer">SPID Helpdesk</span>
+              <span>·</span>
+              <span className="hover:text-primary-600 transition-colors cursor-pointer">Archival Protocols</span>
+              <span>·</span>
+              <span className="hover:text-primary-600 transition-colors cursor-pointer">Security Policy</span>
+            </div>
           </div>
         </footer>
       </div>

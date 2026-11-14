@@ -66,25 +66,21 @@ export default async function OfficerDashboardPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-neutral-400">
-            {user.designation}
-          </p>
-          <h1 className="mt-2 font-heading text-[25px] font-semibold leading-tight tracking-[-0.01em] text-portal-ink sm:text-[28px]">
-            Field Operations
+          <h1 className="font-heading text-2xl font-extrabold text-portal-ink tracking-tight sm:text-[28px]">
+            Staff Dashboard
           </h1>
-          <p className="mt-1.5 max-w-[620px] text-[12.5px] leading-relaxed text-neutral-500">
-            Welcome back, {user.fullName}. Your assigned works, inspections and
-            digital asset submissions are consolidated here.
+          <p className="mt-1 max-w-[620px] text-xs text-portal-subtext leading-relaxed sm:text-[13px]">
+            Welcome to your SPID Staff Portal. Locate assigned works, upload verified field evidence, and monitor progress efficiently.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 border border-primary-200 bg-primary-50 px-2.5 py-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-primary-700">
-            <MapPin className="h-3 w-3" strokeWidth={1.9} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-3.5 py-1.5 text-xs font-bold text-primary-700 shadow-sm dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-300">
+            <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
             {user.designation.includes('DEO') ? user.designation.split('—').pop()?.trim() : 'Matara DEO'}
           </span>
-          <span className="inline-flex items-center gap-1.5 border border-portal-line bg-white px-2.5 py-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-neutral-500">
-            <CalendarClock className="h-3 w-3 text-neutral-400" strokeWidth={1.8} />
+          <span className="inline-flex items-center gap-2 rounded-full border border-portal-line bg-white px-3.5 py-1.5 text-xs font-bold text-portal-subtext shadow-sm dark:bg-portal-surface">
+            <CalendarClock className="h-3.5 w-3.5 text-portal-muted" strokeWidth={2} />
             Week 46 · 2026
           </span>
         </div>
@@ -139,27 +135,27 @@ export default async function OfficerDashboardPage() {
             </Badge>
           }
         >
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             {OFFICER_PROJECTS.map((project) => (
               <article
                 key={project.code}
-                className="border border-portal-line bg-white p-3.5 transition-colors hover:border-primary-200"
+                className="card-modern p-4 transition-all hover:shadow-lift"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-mono text-[8px] uppercase tracking-[0.1em] text-neutral-400">
+                  <span className="rounded-full bg-portal-canvas px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-portal-muted">
                     {project.code} · {project.district}
-                  </p>
+                  </span>
                   <Badge tone={STATUS_TONE[project.status]}>{project.status}</Badge>
                 </div>
-                <h3 className="mt-2 font-heading text-[13px] font-semibold leading-snug text-portal-ink">
+                <h3 className="mt-2.5 font-heading text-sm font-bold leading-snug text-portal-ink">
                   {project.name}
                 </h3>
-                <p className="mt-1 text-[10.5px] leading-relaxed text-neutral-500">
+                <p className="mt-1 text-xs leading-relaxed text-portal-subtext">
                   {project.milestone}
                 </p>
-                <div className="mt-3 flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.06em] text-neutral-400">
+                <div className="mt-3.5 flex items-center justify-between text-xs font-semibold text-portal-subtext">
                   <span>Progress</span>
-                  <span className="text-neutral-600">{project.progress}%</span>
+                  <span className="font-bold text-portal-ink">{project.progress}%</span>
                 </div>
                 <ProgressBar
                   value={project.progress}
@@ -167,8 +163,8 @@ export default async function OfficerDashboardPage() {
                   className="mt-1.5"
                   label={`${project.name} progress`}
                 />
-                <div className="mt-3 flex items-center gap-1.5 border-t border-portal-line pt-2.5 text-[9.5px] text-neutral-500">
-                  <CalendarClock className="h-3 w-3 text-neutral-400" strokeWidth={1.8} />
+                <div className="mt-3.5 flex items-center gap-1.5 border-t border-portal-line pt-2.5 text-xs text-portal-muted">
+                  <CalendarClock className="h-3.5 w-3.5" strokeWidth={2} />
                   Target milestone · {project.due}
                 </div>
               </article>

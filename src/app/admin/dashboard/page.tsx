@@ -71,25 +71,22 @@ export default async function AdminDashboardPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[8.5px] uppercase tracking-[0.18em] text-neutral-400">
-            Provincial Command · Galle
-          </p>
-          <h1 className="mt-2 font-heading text-[25px] font-semibold leading-tight tracking-[-0.01em] text-portal-ink sm:text-[28px]">
+          <h1 className="font-heading text-2xl font-extrabold text-portal-ink tracking-tight sm:text-[28px]">
             Provincial Overview
           </h1>
-          <p className="mt-1.5 max-w-[620px] text-[12.5px] leading-relaxed text-neutral-500">
+          <p className="mt-1 max-w-[620px] text-xs text-portal-subtext leading-relaxed sm:text-[13px]">
             Consolidated monitoring of irrigation projects, field operations and
             digital assets across Galle, Matara and Hambantota.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 border border-portal-line bg-white px-2.5 py-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-neutral-500">
-            <CalendarDays className="h-3 w-3 text-neutral-400" strokeWidth={1.8} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-2 rounded-full border border-portal-line bg-white px-3.5 py-1.5 text-xs font-bold text-portal-subtext shadow-sm dark:bg-portal-surface">
+            <CalendarDays className="h-3.5 w-3.5 text-portal-muted" strokeWidth={2} />
             FY 2026/27
           </span>
-          <span className="inline-flex items-center gap-1.5 border border-secondary-200 bg-secondary-50 px-2.5 py-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-secondary-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-secondary-500" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             Live · 12 Nov 2026
           </span>
         </div>
@@ -165,45 +162,45 @@ export default async function AdminDashboardPage() {
           {DISTRICT_HUBS.map((hub) => (
             <article
               key={hub.district}
-              className="border border-portal-line bg-white shadow-card"
+              className="card-modern overflow-hidden transition-all hover:shadow-lift"
             >
-              <header className="flex items-center gap-3 border-b border-portal-line px-4 py-3.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-primary-50 text-primary-600">
-                  <Building2 className="h-4 w-4" strokeWidth={1.8} />
+              <header className="flex items-center gap-3 border-b border-portal-line px-5 py-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 dark:bg-primary-950/40 dark:text-primary-300">
+                  <Building2 className="h-5 w-5" strokeWidth={2} />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="font-heading text-[13px] font-semibold text-portal-ink">
+                  <h3 className="font-heading text-sm font-bold text-portal-ink">
                     {hub.district}
                   </h3>
-                  <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-neutral-400">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-portal-muted">
                     {hub.office}
                   </p>
                 </div>
-                <p className="ml-auto font-heading text-[19px] font-semibold leading-none text-portal-ink">
+                <p className="ml-auto font-heading text-xl font-bold leading-none text-portal-ink">
                   {hub.utilisation}
-                  <span className="ml-0.5 text-[10px] font-medium text-neutral-400">%</span>
+                  <span className="ml-0.5 text-xs font-semibold text-portal-muted">%</span>
                 </p>
               </header>
 
-              <div className="px-4 py-3.5">
-                <div className="flex items-center justify-between text-[10px] text-neutral-500">
+              <div className="p-5">
+                <div className="flex items-center justify-between text-xs font-semibold text-portal-subtext">
                   <span>Budget utilisation</span>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.04em]">
+                  <span className="rounded-full bg-portal-canvas px-2.5 py-0.5 text-[10px] font-bold text-portal-ink">
                     {hub.active} active / {hub.projects}
                   </span>
                 </div>
                 <ProgressBar
                   value={hub.utilisation}
                   tone={utilisationTone(hub.utilisation)}
-                  className="mt-2"
+                  className="mt-2.5"
                   label={`${hub.district} budget utilisation`}
                 />
-                <div className="mt-3 flex items-start gap-2 border-t border-portal-line pt-2.5">
+                <div className="mt-4 flex items-start gap-2.5 border-t border-portal-line pt-3">
                   <AlertTriangle
-                    className="mt-px h-3 w-3 shrink-0 text-[#b45309]"
-                    strokeWidth={1.9}
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                    strokeWidth={2}
                   />
-                  <p className="text-[10px] leading-relaxed text-neutral-500">{hub.note}</p>
+                  <p className="text-xs text-portal-subtext leading-relaxed">{hub.note}</p>
                 </div>
               </div>
             </article>
@@ -260,29 +257,29 @@ export default async function AdminDashboardPage() {
           </ul>
 
           <div className="hidden overflow-x-auto sm:block">
-            <table className="official-table w-full min-w-[560px]">
-              <thead className="bg-portal-input">
+            <table className="w-full min-w-[560px] text-left">
+              <thead className="border-b border-portal-line bg-portal-canvas/50">
                 <tr>
-                  <th>Project</th>
-                  <th>District</th>
-                  <th>Progress</th>
-                  <th>Status</th>
+                  <th className="px-5 py-3.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">Project</th>
+                  <th className="px-4 py-3.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">District</th>
+                  <th className="px-4 py-3.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">Progress</th>
+                  <th className="px-4 py-3.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">Status</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-portal-line/70">
                 {ADMIN_PROJECTS.map((project) => (
-                  <tr key={project.code} className="hover:bg-primary-50/40">
-                    <td>
-                      <p className="font-medium text-portal-ink">{project.name}</p>
-                      <p className="mt-0.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-neutral-400">
+                  <tr key={project.code} className="transition-colors hover:bg-portal-canvas/50 dark:hover:bg-white/5">
+                    <td className="px-5 py-3.5">
+                      <p className="font-bold text-slate-950 dark:text-white">{project.name}</p>
+                      <p className="mt-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                         {project.code} · {project.value} · {project.lead}
                       </p>
                     </td>
-                    <td className="whitespace-nowrap text-neutral-600">{project.district}</td>
-                    <td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-xs font-bold text-slate-800 dark:text-slate-200">{project.district}</td>
+                    <td className="px-4 py-3.5">
                       <div className="w-36">
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[8.5px] text-neutral-400">
+                          <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
                             {project.progress}%
                           </span>
                         </div>
@@ -300,7 +297,7 @@ export default async function AdminDashboardPage() {
                         />
                       </div>
                     </td>
-                    <td>
+                    <td className="px-4 py-3.5">
                       <Badge tone={STATUS_TONE[project.status]}>{project.status}</Badge>
                     </td>
                   </tr>
@@ -313,43 +310,43 @@ export default async function AdminDashboardPage() {
         <div className="space-y-4">
           <Link
             href="/admin/users"
-            className={`group block border shadow-card transition-colors ${
+            className={`group block card-modern p-5 transition-all hover:shadow-lift ${
               pendingCount > 0
-                ? 'border-[#fde68a] bg-[#fffbeb] hover:border-[#f59e0b]'
-                : 'border-secondary-200 bg-secondary-50/70 hover:border-secondary-400'
+                ? 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30'
+                : 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/30'
             }`}
           >
-            <div className="flex items-start gap-3 p-4">
+            <div className="flex items-start gap-3.5">
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center border ${
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl shadow-sm ${
                   pendingCount > 0
-                    ? 'border-[#fde68a] bg-white text-[#b45309]'
-                    : 'border-secondary-200 bg-white text-secondary-600'
+                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
                 }`}
               >
-                <UserPlus className="h-4 w-4" strokeWidth={1.8} />
+                <UserPlus className="h-5 w-5" strokeWidth={2} />
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-heading text-[12.5px] font-semibold text-portal-ink">
+                  <h3 className="font-heading text-sm font-bold text-portal-ink">
                     Pending approvals
                   </h3>
                   <Badge tone={pendingCount > 0 ? 'warning' : 'success'} dot={false}>
                     {pendingCount}
                   </Badge>
                 </div>
-                <p className="mt-1 text-[10.5px] leading-relaxed text-neutral-500">
+                <p className="mt-1 text-xs leading-relaxed text-portal-subtext">
                   {pendingCount > 0
                     ? `${pendingCount} account ${
                         pendingCount === 1 ? 'request is' : 'requests are'
                       } awaiting Provincial Director review.`
                     : 'No account requests are waiting for review.'}
                 </p>
-                <span className="mt-2 inline-flex items-center gap-1 font-mono text-[8.5px] uppercase tracking-[0.08em] text-primary-700">
+                <span className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-bold text-primary-600 transition-colors group-hover:text-primary-700">
                   {pendingCount > 0 ? 'Review requests' : 'Open user management'}
                   <ArrowRight
-                    className="h-3 w-3 transition-transform group-hover:translate-x-0.5"
-                    strokeWidth={2}
+                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
+                    strokeWidth={2.2}
                   />
                 </span>
               </div>

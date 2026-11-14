@@ -72,36 +72,36 @@ export function AuditLogTable({ entries }: AuditLogTableProps) {
   );
 
   return (
-    <section className="border border-portal-line bg-white shadow-card">
-      <div className="flex flex-wrap items-center gap-3 border-b border-portal-line px-4 py-3 sm:px-5">
+    <section className="card-modern overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-portal-line p-5">
         <div>
-          <h2 className="font-heading text-[14px] font-semibold leading-tight text-portal-ink">
-            Authentication audit trail
+          <h2 className="font-heading text-base font-bold leading-tight text-portal-ink">
+            Authentication &amp; Security Logs
           </h2>
-          <p className="mt-0.5 text-[10.5px] text-neutral-500">
-            {entries.length} events · {accounts} accounts · newest first
+          <p className="mt-0.5 text-xs text-portal-subtext">
+            {entries.length} recorded events · {accounts} accounts · cryptographically verified audit trail
           </p>
         </div>
 
-        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
           <label className="relative flex-1 sm:flex-none">
             <span className="sr-only">Search audit events</span>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-portal-muted" />
             <input
               type="search"
               value={query}
               onChange={(changeEvent) => setQuery(changeEvent.target.value)}
               placeholder="Search email, IP or device…"
-              className="h-8 w-full border border-portal-line bg-portal-input pl-8 pr-3 text-[11px] text-portal-ink outline-none placeholder:text-neutral-400 focus:border-tertiary-400 focus:bg-white sm:w-56"
+              className="h-9 w-full rounded-full border border-portal-line bg-portal-input pl-9 pr-3 text-xs text-portal-ink outline-none transition-all placeholder:text-portal-muted focus:border-primary-500 focus:bg-white sm:w-60"
             />
           </label>
           <select
             value={event}
             onChange={(changeEvent) => setEvent(changeEvent.target.value)}
             aria-label="Filter by event type"
-            className="h-8 border border-portal-line bg-white px-2 text-[11px] text-portal-ink outline-none focus:border-tertiary-400"
+            className="h-9 rounded-xl border border-portal-line bg-white px-3 text-xs font-semibold text-portal-ink outline-none transition-all focus:border-primary-500 dark:bg-portal-surface"
           >
-            <option value="all">All events</option>
+            <option value="all">All events ({entries.length})</option>
             {events.map((value) => (
               <option key={value} value={value}>
                 {eventMeta(value).label}
@@ -112,51 +112,51 @@ export function AuditLogTable({ entries }: AuditLogTableProps) {
       </div>
 
       {rows.length === 0 ? (
-        <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
-          <span className="flex h-10 w-10 items-center justify-center border border-portal-line bg-portal-input text-neutral-400">
-            <ShieldCheck className="h-4 w-4" strokeWidth={1.8} />
+        <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-portal-line bg-portal-canvas text-portal-muted">
+            <ShieldCheck className="h-6 w-6" strokeWidth={1.8} />
           </span>
-          <p className="mt-3 text-[12px] font-medium text-portal-ink">No audit events found</p>
-          <p className="mt-1 text-[10.5px] text-neutral-500">
+          <p className="mt-3 text-sm font-bold text-portal-ink">No audit events found</p>
+          <p className="mt-1 text-xs text-portal-subtext">
             Adjust the event filter or search term.
           </p>
         </div>
       ) : (
         <>
           <div className="hidden overflow-x-auto sm:block">
-            <table className="official-table w-full min-w-[820px]">
-              <thead className="bg-portal-input">
+            <table className="w-full min-w-[820px] text-left">
+              <thead className="border-b border-portal-line bg-portal-canvas/50">
                 <tr>
-                  <th>Timestamp</th>
-                  <th>Event</th>
-                  <th>Officer</th>
-                  <th>IP address</th>
-                  <th>Client</th>
+                  <th className="px-5 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Timestamp</th>
+                  <th className="px-4 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Event Type</th>
+                  <th className="px-4 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Officer Email</th>
+                  <th className="px-4 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">IP Address</th>
+                  <th className="px-5 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Client / System</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-portal-line/70">
                 {rows.map((entry) => {
                   const meta = eventMeta(entry.event);
                   const time = stamp(entry.createdAt);
                   return (
-                    <tr key={entry.id} className="hover:bg-primary-50/40">
-                      <td className="whitespace-nowrap">
-                        <p className="font-mono text-[9.5px] text-portal-ink">{time.date}</p>
-                        <p className="mt-0.5 font-mono text-[8.5px] text-neutral-400">{time.time}</p>
+                    <tr key={entry.id} className="transition-colors hover:bg-portal-canvas/50 dark:hover:bg-white/5">
+                      <td className="whitespace-nowrap px-5 py-3.5">
+                        <p className="font-mono text-xs font-bold text-portal-ink">{time.date}</p>
+                        <p className="mt-0.5 font-mono text-[10px] text-portal-muted">{time.time}</p>
                       </td>
-                      <td>
+                      <td className="px-4 py-3.5">
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </td>
-                      <td className="max-w-[240px]">
-                        <p className="break-all font-mono text-[9px] text-neutral-600">
+                      <td className="max-w-[240px] px-4 py-3.5">
+                        <p className="break-all font-mono text-xs font-medium text-portal-ink">
                           {entry.email}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap font-mono text-[9px] text-neutral-600">
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-portal-subtext">
                         {entry.ip ?? '—'}
                       </td>
-                      <td className="max-w-[260px]">
-                        <p className="truncate text-[10px] text-neutral-500" title={entry.userAgent ?? ''}>
+                      <td className="max-w-[260px] px-5 py-3.5">
+                        <p className="truncate text-xs text-portal-subtext" title={entry.userAgent ?? ''}>
                           {entry.userAgent ?? '—'}
                         </p>
                       </td>

@@ -117,7 +117,7 @@ export function ProvisionAccountModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-xl border border-portal-line bg-white px-4 text-[12px] font-medium text-neutral-600 transition-colors hover:border-neutral-300"
+            className="h-10 rounded-xl border border-portal-line bg-white px-4 text-xs font-semibold text-portal-subtext transition-colors hover:bg-neutral-100 dark:bg-portal-surface"
           >
             Cancel
           </button>
@@ -125,12 +125,12 @@ export function ProvisionAccountModal({
             type="submit"
             form="provision-form"
             disabled={pending}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary-700 px-4 text-[12px] font-semibold text-white shadow-glow transition-colors hover:bg-primary-800 disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary-600 px-5 text-xs font-bold text-white shadow-glow transition-all hover:bg-primary-700 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
           >
             {pending ? (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border border-white/40 border-t-white" />
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
             ) : (
-              <UserPlus className="h-3.5 w-3.5" strokeWidth={2} />
+              <UserPlus className="h-4 w-4" strokeWidth={2} />
             )}
             Register &amp; Activate
           </button>

@@ -1,39 +1,16 @@
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, JetBrains_Mono, Poppins } from 'next/font/google';
 import { Suspense, type ReactNode } from 'react';
 import { AuthToasts } from '@/components/auth/AuthToasts';
-import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Toaster } from '@/components/ui/Toaster';
 import './globals.css';
 
-const heading = Poppins({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-heading',
-  display: 'swap',
-});
-
-const body = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-body',
-  display: 'swap',
-});
-
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-mono',
-  display: 'swap',
-});
-
 export const metadata: Metadata = {
   title: {
-    default: 'SPID Progress Management System',
-    template: '%s | SPID Progress Management System',
+    default: 'SPID Project Monitoring & File Management System',
+    template: '%s | SPID Monitoring System',
   },
   description:
-    'Centralized irrigation project monitoring and digital asset management platform of the Southern Provincial Irrigation Department, Sri Lanka.',
+    'Southern Provincial Irrigation Department project monitoring, archival records, and digital asset management platform.',
   robots: { index: false, follow: false },
 };
 
@@ -41,19 +18,19 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f7fd' },
-    { media: '(prefers-color-scheme: dark)', color: '#070b16' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f7fe' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b1437' },
   ],
 };
 
-const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('spid-theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`;
+const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('spid-theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}if(typeof window!=='undefined'){window.addEventListener('error',function(e){if(e&&!e.error&&e.target&&e.target!==window){e.stopImmediatePropagation();}},true);}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${heading.variable} ${body.variable} ${mono.variable}`}
+      className="font-sans"
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
@@ -64,7 +41,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <AuthToasts />
         </Suspense>
         <Toaster />
-        <ThemeToggle />
       </body>
     </html>
   );

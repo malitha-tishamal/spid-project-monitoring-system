@@ -50,19 +50,19 @@ export function StatusDonut({ data }: { data: StatusSegment[] }) {
         </div>
       </div>
 
-      <ul className="mt-4 space-y-1.5 border-t border-portal-line pt-3.5">
+      <ul className="mt-4 space-y-2 border-t border-portal-line pt-3.5">
         {data.map((segment) => (
           <li key={segment.label} className="flex items-center gap-2">
             <span
-              className="h-2 w-2 shrink-0"
+              className="h-2.5 w-2.5 rounded-xs shrink-0"
               style={{ backgroundColor: segment.color }}
               aria-hidden="true"
             />
-            <span className="text-[10.5px] text-neutral-600">{segment.label}</span>
-            <span className="ml-auto font-mono text-[9px] text-neutral-400">
+            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{segment.label}</span>
+            <span className="ml-auto font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
               {segment.value}
             </span>
-            <span className="w-9 text-right font-mono text-[9px] text-neutral-500">
+            <span className="w-10 text-right font-mono text-xs font-extrabold text-slate-700 dark:text-slate-300">
               {Math.round((segment.value / total) * 100)}%
             </span>
           </li>

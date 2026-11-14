@@ -8,15 +8,15 @@ export function BudgetChart({ data }: { data: BudgetPoint[] }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-4">
-        <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-neutral-500">
-          <span className="h-2 w-2 bg-primary-200" />
+        <span className="flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-slate-800 dark:text-slate-200">
+          <span className="h-2 w-2 rounded-xs bg-primary-300" />
           Allocated
         </span>
-        <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-neutral-500">
-          <span className="h-2 w-2 bg-secondary-500" />
+        <span className="flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-slate-800 dark:text-slate-200">
+          <span className="h-2 w-2 rounded-xs bg-secondary-500" />
           Utilised
         </span>
-        <span className="ml-auto font-mono text-[8.5px] uppercase tracking-[0.08em] text-neutral-400">
+        <span className="ml-auto font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-400">
           LKR billions
         </span>
       </div>
@@ -54,10 +54,10 @@ export function BudgetChart({ data }: { data: BudgetPoint[] }) {
       <div className="mt-3 flex justify-around gap-4 border-t border-portal-line pt-2.5">
         {data.map((point) => (
           <div key={point.district} className="flex-1 text-center">
-            <p className="font-mono text-[9px] uppercase tracking-[0.08em] text-neutral-600">
+            <p className="font-mono text-[10px] font-extrabold uppercase tracking-[0.08em] text-slate-900 dark:text-slate-100">
               {point.district}
             </p>
-            <p className="mt-0.5 text-[9.5px] text-neutral-400">
+            <p className="mt-0.5 font-mono text-[10px] font-bold text-slate-700 dark:text-slate-300">
               {point.utilised.toFixed(2)} / {point.allocated.toFixed(2)} B
             </p>
           </div>

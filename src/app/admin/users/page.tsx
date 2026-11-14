@@ -29,25 +29,22 @@ export default async function AdminUsersPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[8.5px] uppercase tracking-[0.18em] text-neutral-400">
-            Access Control · Provincial Command
-          </p>
-          <h1 className="mt-2 font-heading text-[25px] font-semibold leading-tight tracking-[-0.01em] text-portal-ink sm:text-[28px]">
+          <h1 className="font-heading text-2xl font-extrabold text-portal-ink tracking-tight sm:text-[28px]">
             User Management
           </h1>
-          <p className="mt-1.5 max-w-[620px] text-[12.5px] leading-relaxed text-neutral-500">
+          <p className="mt-1 max-w-[620px] text-xs text-portal-subtext leading-relaxed sm:text-[13px]">
             {user.role === 'provincial_director'
               ? 'Register Provincial Directors, Administrators and Technical Officers, approve account requests and control the full account lifecycle. Every change is audited.'
               : 'View the administrator directory and register new administrators for your district. Approvals and lifecycle controls rest with the Provincial Director.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Badge tone={pending > 0 ? 'warning' : 'success'}>
             {pending > 0 ? `${pending} pending approval` : 'No pending approvals'}
           </Badge>
-          <span className="inline-flex items-center gap-1.5 border border-portal-line bg-white px-2.5 py-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-neutral-500">
-            <ShieldCheck className="h-3 w-3 text-neutral-400" strokeWidth={1.8} />
+          <span className="inline-flex items-center gap-2 rounded-full border border-portal-line bg-white px-3.5 py-1.5 text-xs font-bold text-portal-subtext shadow-sm dark:bg-portal-surface">
+            <ShieldCheck className="h-3.5 w-3.5 text-portal-muted" strokeWidth={2} />
             Admin only
           </span>
         </div>
