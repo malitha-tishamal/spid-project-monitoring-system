@@ -181,7 +181,7 @@ With Supabase credentials present the app defaults to Supabase unless
 | `/auth/callback` | Supabase PKCE code exchange |
 | `/admin/dashboard` | Governance dashboard (Provincial Director and Administrators) |
 | `/admin/users` | User Management: approve (with role and district), reject, block, unblock, reactivate, change role, send reset |
-| `/admin/audit-log` | Audit & Compliance trail (governance read only) |
+| `/admin/audit-log` | Security Logs & Audit Trail (governance read only) |
 | `/officer/dashboard` | Technical Officer dashboard |
 | `/` | Role-based redirect |
 

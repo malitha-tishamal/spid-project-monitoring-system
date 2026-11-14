@@ -61,7 +61,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     if (!session) return null;
 
     const profile = findProfileById(session.sub);
-    if (!profile || profile.status !== 'active') return null;
+    if (!profile || profile.status !== 'active' || profile.deletedAt) return null;
 
     return {
       id: session.sub,
@@ -71,6 +71,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       district: profile.district,
       designation: profile.designation,
       phone: profile.phone,
+      updatedAt: profile.updatedAt,
       auth: 'demo',
     };
   }
@@ -85,11 +86,21 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
   if (error || !user) return null;
 
-  const { data: profile } = await supabase
+  let { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('role, status, full_name, designation, district, phone')
+    .select('role, status, full_name, designation, district, phone, updated_at')
     .eq('id', user.id)
     .maybeSingle();
+
+  if (profileError?.message?.includes('does not exist')) {
+    // Column missing (migration pending): retry without updated_at.
+    const retry = await supabase
+      .from('profiles')
+      .select('role, status, full_name, designation, district, phone')
+      .eq('id', user.id)
+      .maybeSingle();
+    profile = retry.data as typeof profile;
+  }
 
   if (!profile || profile.status !== 'active') return null;
 
@@ -113,6 +124,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     phone: typeof profile.phone === 'string' ? profile.phone : '',
     avatarPath,
     avatarUrl: avatarPublicUrl(avatarPath),
+    updatedAt:
+      typeof (profile as { updated_at?: unknown }).updated_at === 'string'
+        ? ((profile as { updated_at: string }).updated_at)
+        : null,
     auth: 'supabase',
   };
 }

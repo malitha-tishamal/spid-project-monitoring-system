@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "seed:accounts": "node --env-file=.env.local scripts/seed-accounts.mjs",
+    "seed:monitoring": "node --env-file=.env.local scripts/seed-monitoring.mjs",
     "lint": "next lint"
   },
   "dependencies": {

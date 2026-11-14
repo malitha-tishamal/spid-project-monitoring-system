@@ -22,6 +22,9 @@ export type DemoProfile = {
   approvedAt: string | null;
   lastLoginAt: string | null;
   createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  emailVerified: boolean;
 };
 
 export const AUDIT_EVENTS = [
@@ -35,6 +38,8 @@ export const AUDIT_EVENTS = [
   'password_changed',
   'session_expired',
   'logout',
+  'account_updated',
+  'account_deleted',
 ] as const;
 
 export type AuditEvent = (typeof AUDIT_EVENTS)[number];
@@ -47,6 +52,7 @@ export type DemoAuditEntry = {
   ip: string | null;
   userAgent: string | null;
   createdAt: string;
+  details?: string | null;
 };
 
 type DemoState = {
@@ -79,6 +85,9 @@ function fromSeed(seed: SeedAccount, index: number): DemoProfile {
     approvedAt: seed.status === 'active' ? iso(60 * 24 * 30 + index) : null,
     lastLoginAt: seed.status === 'active' ? iso(120 + index * 7) : null,
     createdAt: iso(60 * 24 * (45 + index)),
+    updatedAt: iso(60 * 24 * (45 + index)),
+    deletedAt: null,
+    emailVerified: seed.status === 'active',
   };
 }
 
@@ -184,6 +193,9 @@ export function registerProfile(input: {
     approvedAt: null,
     lastLoginAt: null,
     createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    deletedAt: null,
+    emailVerified: false,
   };
   profiles.unshift(profile);
   return profile;
@@ -193,6 +205,18 @@ export function markLogin(profile: DemoProfile): void {
   profile.lastLoginAt = new Date().toISOString();
   profile.failedAttempts = 0;
   profile.lastFailedAt = null;
+}
+
+export function touchProfile(profile: DemoProfile): void {
+  profile.updatedAt = new Date().toISOString();
+}
+
+export function deleteProfile(profileId: string): DemoProfile | undefined {
+  const profile = findProfileById(profileId);
+  if (!profile || profile.deletedAt) return undefined;
+  profile.deletedAt = new Date().toISOString();
+  profile.updatedAt = profile.deletedAt;
+  return profile;
 }
 
 export function registerFailedLogin(email: string): {
@@ -227,6 +251,7 @@ export function approveProfile(
   profile.blockedReason = null;
   profile.approvedBy = options.adminId;
   profile.approvedAt = new Date().toISOString();
+  profile.emailVerified = true;
   if (options.role) profile.role = options.role;
   if (options.district !== undefined) {
     profile.district = profile.role === 'provincial_director' ? '' : options.district;
@@ -289,6 +314,7 @@ export function recordAudit(
     email: string;
     ip?: string | null;
     userAgent?: string | null;
+    details?: string | null;
   },
 ): void {
   state().audit.unshift({
@@ -299,6 +325,7 @@ export function recordAudit(
     ip: entry.ip ?? null,
     userAgent: entry.userAgent ?? null,
     createdAt: new Date().toISOString(),
+    details: entry.details ?? null,
   });
   state().audit = state().audit.slice(0, 250);
 }

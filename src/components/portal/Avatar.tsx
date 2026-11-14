@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { useEffect, useState } from 'react';
 import { initials } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 
@@ -12,8 +13,11 @@ type AvatarProps = {
 };
 
 export function Avatar({ name, url, size = 36, className }: AvatarProps) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
   const style = { width: size, height: size };
-  if (url) {
+
+  if (url && !failed) {
     return (
       <span
         className={cn(
@@ -22,7 +26,15 @@ export function Avatar({ name, url, size = 36, className }: AvatarProps) {
         )}
         style={style}
       >
-        <Image src={url} alt="" fill sizes={`${size}px`} className="object-cover" unoptimized />
+        <Image
+          src={url}
+          alt=""
+          fill
+          sizes={`${size}px`}
+          className="object-cover"
+          unoptimized
+          onError={() => setFailed(true)}
+        />
       </span>
     );
   }

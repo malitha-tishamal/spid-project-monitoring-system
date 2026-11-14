@@ -2,16 +2,13 @@ import { z } from 'zod';
 import { DISTRICTS } from '@/lib/org';
 import { ROLES } from '@/lib/auth/roles';
 
-export const OFFICIAL_DOMAIN = '@spid.gov.lk';
-
-export const officialEmailSchema = z
+export const emailSchema = z
   .string()
   .trim()
-  .min(1, 'Official email is required.')
+  .min(1, 'Email is required.')
+  .max(254, 'Use 254 characters or fewer.')
   .email('Enter a valid email address.')
-  .refine((value) => value.toLowerCase().endsWith(OFFICIAL_DOMAIN), {
-    message: `Use your official ${OFFICIAL_DOMAIN} address.`,
-  });
+  .transform((value) => value.toLowerCase());
 
 export const mobileSchema = z
   .string()
@@ -20,14 +17,14 @@ export const mobileSchema = z
   .regex(/^7\d{8}$/, 'Enter the 9-digit mobile number without the leading 0.');
 
 export const loginSchema = z.object({
-  email: officialEmailSchema,
+  email: emailSchema,
   password: z.string().min(1, 'Password is required.'),
   rememberEmail: z.boolean().optional(),
   next: z.string().optional(),
 });
 
 export const forgotPasswordSchema = z.object({
-  email: officialEmailSchema,
+  email: emailSchema,
 });
 
 export const newPasswordSchema = z
@@ -59,7 +56,7 @@ export const registerSchema = z
     role: z.enum(ROLES, { message: 'Select a portal role.' }),
     district: z.enum(DISTRICTS, { message: 'Select your district.' }).optional(),
     phone: mobileSchema,
-    email: officialEmailSchema,
+    email: emailSchema,
     password: newPasswordSchema,
     confirm: z.string().min(1, 'Confirm your password.'),
     terms: z.boolean().refine(Boolean, {
@@ -111,15 +108,15 @@ export const provisionSchema = z
     role: z.enum(ROLES, { message: 'Select a portal role.' }),
     district: z.enum(DISTRICTS, { message: 'Select a district.' }).optional(),
     phone: mobileSchema,
-    email: officialEmailSchema,
-    password: newPasswordSchema,
-    confirm: z.string().min(1, 'Confirm the password.'),
+    email: emailSchema,
+    password: newPasswordSchema.optional().or(z.literal('')),
+    confirm: z.string().optional(),
   })
   .refine(
     (values) => values.role === 'provincial_director' || Boolean(values.district),
     { path: ['district'], message: 'Select the district office.' },
   )
-  .refine((values) => values.password === values.confirm, {
+  .refine((values) => !values.password || values.password === values.confirm, {
     path: ['confirm'],
     message: 'Passwords do not match.',
   });
@@ -151,6 +148,18 @@ export const changePasswordSchema = z
     message: 'Passwords do not match.',
   });
 
+/** Governance editing any managed account (name, contact, role, status). */
+export const accountEditSchema = z.object({
+  userId: z.string().min(1),
+  fullName: fullNameSchema,
+  email: emailSchema,
+  phone: mobileSchema,
+  designation: z.string().trim().max(160, 'Use 160 characters or fewer.').optional(),
+  district: z.enum(DISTRICTS, { message: 'Select a district.' }).optional(),
+  role: z.enum(ROLES).optional(),
+  status: z.enum(['active', 'blocked']).optional(),
+});
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
@@ -160,3 +169,4 @@ export type ProvisionValues = z.infer<typeof provisionSchema>;
 export type ManagedProfileValues = z.infer<typeof managedProfileSchema>;
 export type OwnProfileValues = z.infer<typeof ownProfileSchema>;
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+export type AccountEditValues = z.infer<typeof accountEditSchema>;

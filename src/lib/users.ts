@@ -28,6 +28,9 @@ export type PortalProfile = {
   approvedAt: string | null;
   lastLoginAt: string | null;
   createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  emailVerified: boolean;
 };
 
 export type AuditRow = {
@@ -38,6 +41,7 @@ export type AuditRow = {
   ip: string | null;
   userAgent: string | null;
   createdAt: string;
+  details: string | null;
 };
 
 function fromDemo(profile: DemoProfile): PortalProfile {
@@ -58,6 +62,9 @@ function fromDemo(profile: DemoProfile): PortalProfile {
     approvedAt: profile.approvedAt,
     lastLoginAt: profile.lastLoginAt,
     createdAt: profile.createdAt,
+    updatedAt: profile.updatedAt,
+    deletedAt: profile.deletedAt,
+    emailVerified: profile.emailVerified,
   };
 }
 
@@ -78,10 +85,20 @@ type ProfileRow = {
   approved_at: string | null;
   last_login_at: string | null;
   created_at: string;
+  updated_at?: string | null;
+  deleted_at?: string | null;
+  email_verified_at?: string | null;
 };
 
-const PROFILE_COLUMNS =
+const PROFILE_COLUMNS_BASE =
   'id, email, full_name, designation, district, phone, role, status, failed_attempts, last_failed_at, blocked_at, blocked_reason, approved_by, approved_at, last_login_at, created_at';
+
+const PROFILE_COLUMNS = `${PROFILE_COLUMNS_BASE}, updated_at, deleted_at, email_verified_at`;
+
+/** True when PostgREST reports a missing column (migration not yet applied). */
+function isMissingColumnError(error: { message?: string } | null): boolean {
+  return Boolean(error?.message?.includes('does not exist'));
+}
 
 function fromRow(row: ProfileRow): PortalProfile {
   return {
@@ -101,6 +118,9 @@ function fromRow(row: ProfileRow): PortalProfile {
     approvedAt: row.approved_at,
     lastLoginAt: row.last_login_at,
     createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
+    deletedAt: row.deleted_at ?? null,
+    emailVerified: Boolean(row.email_verified_at),
   };
 }
 
@@ -115,17 +135,30 @@ export function demoProfileById(id: string): PortalProfile | null {
 }
 
 export async function listPortalProfiles(): Promise<PortalProfile[]> {
-  if (isDemoMode()) return listProfiles().map(fromDemo);
+  if (isDemoMode()) {
+    return listProfiles()
+      .filter((profile) => !profile.deletedAt)
+      .map(fromDemo);
+  }
 
   const admin = createAdminClient();
   if (!admin) return [];
 
-  const { data, error } = await admin
+  const first = await admin
     .from('profiles')
     .select(PROFILE_COLUMNS)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
-  if (error || !data) return [];
-  return (data as ProfileRow[]).map(fromRow);
+  let rows = first.data as ProfileRow[] | null;
+  if (isMissingColumnError(first.error)) {
+    const retry = await admin
+      .from('profiles')
+      .select(PROFILE_COLUMNS_BASE)
+      .order('created_at', { ascending: false });
+    rows = retry.error ? null : (retry.data as ProfileRow[]);
+  }
+  if (!rows) return [];
+  return rows.map(fromRow);
 }
 
 export async function getPortalProfileByEmail(email: string): Promise<PortalProfile | null> {
@@ -134,13 +167,21 @@ export async function getPortalProfileByEmail(email: string): Promise<PortalProf
   const admin = createAdminClient();
   if (!admin) return null;
 
-  const { data, error } = await admin
+  const first = await admin
     .from('profiles')
     .select(PROFILE_COLUMNS)
     .ilike('email', email.trim().toLowerCase())
     .maybeSingle();
-  if (error || !data) return null;
-  return fromRow(data as ProfileRow);
+  let row = first.data as ProfileRow | null;
+  if (isMissingColumnError(first.error)) {
+    const retry = await admin
+      .from('profiles')
+      .select(PROFILE_COLUMNS_BASE)
+      .ilike('email', email.trim().toLowerCase())
+      .maybeSingle();
+    row = retry.error ? null : (retry.data as ProfileRow | null);
+  }
+  return row ? fromRow(row) : null;
 }
 
 export async function getPortalProfileById(id: string): Promise<PortalProfile | null> {
@@ -149,18 +190,28 @@ export async function getPortalProfileById(id: string): Promise<PortalProfile | 
   const admin = createAdminClient();
   if (!admin) return null;
 
-  const { data, error } = await admin
+  const first = await admin
     .from('profiles')
     .select(PROFILE_COLUMNS)
     .eq('id', id)
     .maybeSingle();
-  if (error || !data) return null;
-  return fromRow(data as ProfileRow);
+  let row = first.data as ProfileRow | null;
+  if (isMissingColumnError(first.error)) {
+    const retry = await admin
+      .from('profiles')
+      .select(PROFILE_COLUMNS_BASE)
+      .eq('id', id)
+      .maybeSingle();
+    row = retry.error ? null : (retry.data as ProfileRow | null);
+  }
+  return row ? fromRow(row) : null;
 }
 
 export async function countPendingProfiles(): Promise<number> {
   if (isDemoMode()) {
-    return listProfiles().filter((profile) => profile.status === 'pending').length;
+    return listProfiles().filter(
+      (profile) => profile.status === 'pending' && !profile.deletedAt,
+    ).length;
   }
 
   const admin = createAdminClient();
@@ -175,7 +226,8 @@ export async function countPendingProfiles(): Promise<number> {
 export async function countActiveAdmins(): Promise<number> {
   if (isDemoMode()) {
     return listProfiles().filter(
-      (profile) => isAdminRole(profile.role) && profile.status === 'active',
+      (profile) =>
+        isAdminRole(profile.role) && profile.status === 'active' && !profile.deletedAt,
     ).length;
   }
 
@@ -203,6 +255,7 @@ export async function listAuditEntries(limit = 120): Promise<AuditRow[]> {
         ip: entry.ip,
         userAgent: entry.userAgent,
         createdAt: entry.createdAt,
+        details: entry.details ?? null,
       }));
   }
 
@@ -210,7 +263,7 @@ export async function listAuditEntries(limit = 120): Promise<AuditRow[]> {
   if (!admin) return [];
   const { data, error } = await admin
     .from('auth_audit_log')
-    .select('id, user_id, email, event, ip, user_agent, created_at')
+    .select('id, user_id, email, event, ip, user_agent, created_at, details')
     .order('created_at', { ascending: false })
     .limit(limit);
   if (error || !data) return [];
@@ -223,6 +276,7 @@ export async function listAuditEntries(limit = 120): Promise<AuditRow[]> {
       ip: string | null;
       user_agent: string | null;
       created_at: string;
+      details: string | null;
     }[]
   ).map((row) => ({
     id: row.id,
@@ -232,5 +286,6 @@ export async function listAuditEntries(limit = 120): Promise<AuditRow[]> {
     ip: row.ip,
     userAgent: row.user_agent,
     createdAt: row.created_at,
+    details: row.details,
   }));
 }

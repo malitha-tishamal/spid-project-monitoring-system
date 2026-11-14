@@ -21,19 +21,12 @@ const BREADCRUMBS: Record<string, { category: string; title: string }> = {
   '/officer/profile': { category: 'System Settings', title: 'Profile Management' },
 };
 
-export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
-  const pathname = usePathname();
-  const breadcrumb = BREADCRUMBS[pathname] ?? { category: 'Pages', title: pageTitle };
-
+function LiveClock() {
   const [timeStr, setTimeStr] = useState<string>('');
-  const [lang, setLang] = useState<'en' | 'si'>('en');
-  const [dark, setDark] = useState<boolean>(false);
   const [mounted, setMounted] = useState<boolean>(false);
 
   useEffect(() => {
     setMounted(true);
-    setDark(document.documentElement.classList.contains('dark'));
-
     function updateTime() {
       const now = new Date();
       setTimeStr(
@@ -45,10 +38,38 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
         }),
       );
     }
-
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="hidden items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-950 shadow-sm dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300 sm:flex">
+      <Clock className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" strokeWidth={2.4} />
+      <span className="font-mono tracking-tight font-extrabold">
+        {mounted && timeStr ? timeStr : '11:13:52 AM'}
+      </span>
+      <span className="relative flex h-2 w-2">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+      </span>
+      <span className="text-[10px] font-extrabold tracking-wide text-emerald-800 dark:text-emerald-400">
+        SLST (Kotte)
+      </span>
+    </div>
+  );
+}
+
+export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
+  const pathname = usePathname();
+  const breadcrumb = BREADCRUMBS[pathname] ?? { category: 'Pages', title: pageTitle };
+
+  const [dark, setDark] = useState<boolean>(false);
+  const [mounted, setMounted] = useState<boolean>(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setDark(document.documentElement.classList.contains('dark'));
   }, []);
 
   function toggleTheme() {
@@ -85,22 +106,9 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
           </nav>
         </div>
 
-        {/* Right: Live clock pill, notifications, language pill, dark toggle */}
+        {/* Right: Live clock pill, notifications, dark toggle */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Live Clock Pill with green dot */}
-          <div className="hidden items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-950 shadow-sm dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300 sm:flex">
-            <Clock className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" strokeWidth={2.4} />
-            <span className="font-mono tracking-tight font-extrabold">
-              {mounted && timeStr ? timeStr : '11:13:52 AM'}
-            </span>
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            </span>
-            <span className="text-[10px] font-extrabold tracking-wide text-emerald-800 dark:text-emerald-400">
-              SLST (Kotte)
-            </span>
-          </div>
+          <LiveClock />
 
           {/* Notifications bell */}
           <button
@@ -113,32 +121,6 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
               2
             </span>
           </button>
-
-          {/* Language selector pill */}
-          <div className="flex items-center rounded-full border border-portal-line bg-white p-0.5 shadow-sm dark:bg-portal-surface">
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold transition-all ${
-                lang === 'en'
-                  ? 'bg-primary-600 text-white shadow-sm'
-                  : 'text-slate-800 hover:text-black dark:text-slate-200'
-              }`}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang('si')}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold transition-all ${
-                lang === 'si'
-                  ? 'bg-primary-600 text-white shadow-sm'
-                  : 'text-slate-800 hover:text-black dark:text-slate-200'
-              }`}
-            >
-              සිංහල
-            </button>
-          </div>
 
           {/* Dark / Light Mode Crescent Moon Toggle */}
           <button

@@ -5,17 +5,19 @@
  */
 export const messages = {
   loginSuccess: (name: string) => `Welcome back, ${name}.`,
-  invalidCredentials: 'Invalid email or password.',
+  invalidCredentials: 'Incorrect email or password.',
   attemptsRemaining: (attempts: number) =>
-    `Invalid email or password. ${attempts} ${
+    `Incorrect email or password. ${attempts} ${
       attempts === 1 ? 'attempt' : 'attempts'
     } remaining before the account is blocked.`,
   accountBlocked:
-    'Your account has been blocked. Contact the Provincial Director to reactivate it.',
+    'This account has been blocked. Contact the Provincial Director\u2019s Office.',
   accountBlockedAfterAttempts:
-    'Account blocked after failed sign-in attempts. Contact the Provincial Director to reactivate.',
-  accountPending: 'Your account is awaiting Provincial Director approval.',
-  accountInactive: 'This account is not active.',
+    'This account has been blocked. Contact the Provincial Director\u2019s Office.',
+  accountPending:
+    'Your account is awaiting approval by the Provincial Director\u2019s Office.',
+  accountInactive:
+    'This account is no longer active. Contact the Provincial Director\u2019s Office.',
   accountNoRole:
     'No portal role is assigned to this account. Contact the Provincial Director\u2019s Office.',
   sessionExpired: 'Your session expired. Please sign in again.',
@@ -26,8 +28,7 @@ export const messages = {
   signedOut: 'You have been signed out.',
   registerSuccess:
     "Request submitted. You'll get access once the Provincial Director approves it.",
-  registeredExists:
-    'An account request already exists for this email. Contact the ICT Unit if you need help.',
+  registeredExists: 'This email is already registered.',
   registeredApprovalNote:
     'Every request is reviewed by the Provincial Director before first sign-in.',
   emailVerificationSent: 'Verification email sent. Check your official inbox.',

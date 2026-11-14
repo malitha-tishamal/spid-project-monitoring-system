@@ -1,16 +1,18 @@
 'use client';
 
-import { useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   Ban,
   CheckCircle2,
   Clock3,
+  Eye,
   KeyRound,
   PencilLine,
   RotateCcw,
   Search,
+  Trash2,
   UserCheck,
   UserPlus,
   UserX,
@@ -20,14 +22,18 @@ import {
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import {
   approveUser,
   deactivateUser,
+  deleteUserAccount,
+  getAccountDetails,
   reactivateUser,
   rejectUser,
   sendUserPasswordReset,
   unblockUser,
-  updateManagedProfile,
+  updateUserAccount,
+  type AccountDetails,
   type AdminActionResult,
 } from '@/lib/auth/actions';
 import { ROLE_LABEL, type Role } from '@/lib/auth/roles';
@@ -64,7 +70,6 @@ type UserManagementProps = {
   currentUserId: string;
   currentRole: Role;
   currentDistrict: string;
-  activeAdminCount: number;
 };
 
 const DIALOG_COPY: Record<DialogKind, { title: string; description: string; confirm: string }> = {
@@ -101,8 +106,47 @@ function when(value: string | null, withTime = false): string {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Colombo',
     ...(withTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
   }).format(new Date(value));
+}
+
+const SCOPE_SLUG: Record<Scope, string> = {
+  provincial_director: 'provincial-director',
+  admin: 'administrator',
+  technical_officer: 'technical-officer',
+};
+const SLUG_SCOPE: Record<string, Scope> = {
+  'provincial-director': 'provincial_director',
+  administrator: 'admin',
+  'technical-officer': 'technical_officer',
+};
+const STATUS_SLUG: Record<TabKey, string> = {
+  pending: 'pending',
+  active: 'active',
+  blocked: 'blocked',
+  closed: 'closed',
+};
+const SLUG_STATUS: Record<string, TabKey> = {
+  pending: 'pending',
+  active: 'active',
+  blocked: 'blocked',
+  closed: 'closed',
+};
+
+/** Hash format: #<role-slug>/<status-slug> e.g. #administrator/active */
+function parseHash(): { scope?: Scope; status?: TabKey } {
+  if (typeof window === 'undefined') return {};
+  const raw = window.location.hash.replace(/^#/, '');
+  const [scopePart, statusPart] = raw.split('/');
+  return {
+    scope: SLUG_SCOPE[scopePart],
+    status: SLUG_STATUS[statusPart],
+  };
+}
+
+function buildHash(scope: Scope, status: TabKey): string {
+  return `#${SCOPE_SLUG[scope]}/${STATUS_SLUG[status]}`;
 }
 
 const BUTTON_TONES = {
@@ -140,31 +184,77 @@ function RowButton({
   );
 }
 
+function IconButton({
+  onClick,
+  title,
+  danger,
+  children,
+}: {
+  onClick: () => void;
+  title: string;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className={cn(
+        'inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-all',
+        danger
+          ? 'border-portal-line text-portal-subtext hover:border-danger-300 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-950/40'
+          : 'border-portal-line text-portal-subtext hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:hover:bg-primary-950/40',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function UserManagement({
   profiles,
   currentUserId,
   currentRole,
   currentDistrict,
-  activeAdminCount,
 }: UserManagementProps) {
   const isPD = currentRole === 'provincial_director';
   const scopes = useMemo<Scope[]>(
-    () => (isPD ? ['provincial_director', 'admin', 'technical_officer'] : ['admin']),
+    () => (isPD ? ['provincial_director', 'admin', 'technical_officer'] : ['admin', 'technical_officer', 'provincial_director']),
     [isPD],
   );
-  const [scope, setScope] = useState<Scope>(isPD ? 'technical_officer' : 'admin');
-  const [tab, setTab] = useState<TabKey>('pending');
+  const defaultScope: Scope = isPD ? 'provincial_director' : 'admin';
+
+  const [scope, setScope] = useState<Scope>(defaultScope);
+  const [tab, setTab] = useState<TabKey>('active');
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [viewTarget, setViewTarget] = useState<PortalProfile | null>(null);
   const [editTarget, setEditTarget] = useState<PortalProfile | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PortalProfile | null>(null);
   const [dialogDistrict, setDialogDistrict] = useState<string>(DISTRICTS[0]);
   const [provisionOpen, setProvisionOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // Initial tab/scope from URL hash, then pick a non-empty default status tab.
+  useEffect(() => {
+    const hash = parseHash();
+    if (hash.scope && scopes.includes(hash.scope)) setScope(hash.scope);
+    if (hash.status) setTab(hash.status);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const scoped = useMemo(
-    () => profiles.filter((profile) => profile.role === scope),
-    [profiles, scope],
+    () =>
+      profiles.filter(
+        (profile) =>
+          profile.role === scope &&
+          // District administrators only see their own district's accounts.
+          (isPD || scope === 'provincial_director' || profile.district === currentDistrict || profile.role === 'provincial_director'),
+      ),
+    [profiles, scope, isPD, currentDistrict],
   );
 
   const counts = useMemo(() => {
@@ -175,6 +265,26 @@ export function UserManagement({
     }
     return result;
   }, [scoped]);
+
+  // Never land on an empty tab: prefer Pending only when there is something
+  // the viewer may approve; otherwise Active; otherwise the first non-empty.
+  useEffect(() => {
+    const hasPending = counts.pending > 0;
+    const canApprove = isPD && scope !== 'provincial_director';
+    const desired: TabKey = hasPending && canApprove ? 'pending' : counts.active > 0 ? 'active' : tab;
+    if (counts[tab] === 0) {
+      const fallback =
+        desired !== tab && counts[desired] > 0
+          ? desired
+          : (TABS.find((item) => counts[item.key] > 0)?.key ?? 'active');
+      setTab(fallback);
+      const hash = buildHash(scope, fallback);
+      if (window.location.hash !== hash) {
+        window.history.replaceState(null, '', hash);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counts, scope]);
 
   const stats = useMemo(
     () => [
@@ -198,13 +308,36 @@ export function UserManagement({
               .includes(needle)
           : true,
       )
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [scoped, tab, query]);
+      // The signed-in user's own account is pinned to the top.
+      .sort((a, b) => {
+        if (a.id === currentUserId) return -1;
+        if (b.id === currentUserId) return 1;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+  }, [scoped, tab, query, currentUserId]);
 
+  const activeAdminCount = useMemo(
+    () =>
+      profiles.filter(
+        (profile) =>
+          (profile.role === 'provincial_director' || profile.role === 'admin') &&
+          profile.status === 'active',
+      ).length,
+    [profiles],
+  );
   const lastAdminProtected = activeAdminCount <= 1;
   const canAdd = isPD || scope === 'admin';
-  const canManage = isPD && scope !== 'provincial_director';
+  const canApproveReject = isPD && scope !== 'provincial_director';
 
+  // Permission matrix (mirrors the backend enforcement in actions.ts).
+  function canModify(profile: PortalProfile): boolean {
+    if (profile.id === currentUserId) return false;
+    if (isPD) return true;
+    if (currentRole === 'admin') {
+      return profile.role !== 'provincial_director' && profile.district === currentDistrict;
+    }
+    return false;
+  }
   function run(action: () => Promise<AdminActionResult>, success: string, userId: string) {
     setBusyId(userId);
     startTransition(async () => {
@@ -216,6 +349,7 @@ export function UserManagement({
       }
       toast.success(success);
       setDialog(null);
+      setDeleteTarget(null);
     });
   }
 
@@ -253,7 +387,7 @@ export function UserManagement({
     }
   }
 
-  function actionButtons(profile: PortalProfile): ReactNode {
+  function lifecycleButtons(profile: PortalProfile): ReactNode {
     const isSelf = profile.id === currentUserId;
     const isLastAdmin =
       (profile.role === 'provincial_director' || profile.role === 'admin') &&
@@ -261,47 +395,8 @@ export function UserManagement({
       lastAdminProtected;
     const busy = pending && busyId === profile.id;
 
-    if (!canManage) {
-      if (!isPD || isSelf) return null;
-      if (profile.status === 'active') {
-        return (
-          <>
-            <RowButton
-              tone="danger"
-              onClick={() => openDialog('deactivate', profile)}
-              disabled={isLastAdmin}
-              title={isLastAdmin ? 'The last active administrator cannot be deactivated' : undefined}
-            >
-              <UserX className="h-3 w-3" strokeWidth={2} />
-              Deactivate
-            </RowButton>
-            <RowButton onClick={() => sendReset(profile)} disabled={busy}>
-              <KeyRound className="h-3 w-3" strokeWidth={2} />
-              Reset
-            </RowButton>
-          </>
-        );
-      }
-      if (profile.status === 'blocked') {
-        return (
-          <RowButton tone="primary" onClick={() => openDialog('unblock', profile)}>
-            <UserCheck className="h-3 w-3" strokeWidth={2} />
-            Unblock
-          </RowButton>
-        );
-      }
-      if (profile.status === 'rejected' || profile.status === 'deactivated') {
-        return (
-          <RowButton tone="primary" onClick={() => openDialog('reactivate', profile)}>
-            <RotateCcw className="h-3 w-3" strokeWidth={2} />
-            Reactivate
-          </RowButton>
-        );
-      }
-      return null;
-    }
-
     if (profile.status === 'pending') {
+      if (!canApproveReject || isSelf) return null;
       return (
         <>
           <RowButton tone="primary" onClick={() => openDialog('approve', profile)}>
@@ -317,65 +412,118 @@ export function UserManagement({
     }
 
     if (profile.status === 'active') {
+      const showReset = canApproveReject && !isSelf;
       return (
         <>
-          <RowButton onClick={() => setEditTarget(profile)}>
-            <PencilLine className="h-3 w-3" strokeWidth={2} />
-            Edit
-          </RowButton>
-          <RowButton
-            tone="danger"
-            onClick={() => openDialog('deactivate', profile)}
-            disabled={isSelf || isLastAdmin}
-            title={
-              isSelf
-                ? 'You cannot deactivate your own account'
-                : isLastAdmin
-                  ? 'The last active administrator cannot be deactivated'
-                  : undefined
-            }
-          >
-            <UserX className="h-3 w-3" strokeWidth={2} />
-            Deactivate
-          </RowButton>
-          <RowButton onClick={() => sendReset(profile)} disabled={busy}>
-            <KeyRound className="h-3 w-3" strokeWidth={2} />
-            Reset
-          </RowButton>
+          {canApproveReject && !isSelf ? (
+            <RowButton
+              tone="danger"
+              onClick={() => openDialog('deactivate', profile)}
+              disabled={isLastAdmin}
+              title={isLastAdmin ? 'The last active administrator cannot be deactivated' : undefined}
+            >
+              <UserX className="h-3 w-3" strokeWidth={2} />
+              Deactivate
+            </RowButton>
+          ) : null}
+          {showReset ? (
+            <RowButton onClick={() => sendReset(profile)} disabled={busy}>
+              <KeyRound className="h-3 w-3" strokeWidth={2} />
+              Reset
+            </RowButton>
+          ) : null}
         </>
       );
     }
 
     if (profile.status === 'blocked') {
+      if (!canApproveReject || isSelf) return null;
       return (
-        <>
-          <RowButton tone="primary" onClick={() => openDialog('unblock', profile)}>
-            <UserCheck className="h-3 w-3" strokeWidth={2} />
-            Unblock
-          </RowButton>
-          <RowButton onClick={() => sendReset(profile)} disabled={busy}>
-            <KeyRound className="h-3 w-3" strokeWidth={2} />
-            Reset
-          </RowButton>
-        </>
+        <RowButton tone="primary" onClick={() => openDialog('unblock', profile)}>
+          <UserCheck className="h-3 w-3" strokeWidth={2} />
+          Unblock
+        </RowButton>
+      );
+    }
+
+    if (profile.status === 'rejected' || profile.status === 'deactivated') {
+      if (!canApproveReject || isSelf) return null;
+      return (
+        <RowButton tone="primary" onClick={() => openDialog('reactivate', profile)}>
+          <RotateCcw className="h-3 w-3" strokeWidth={2} />
+          Reactivate
+        </RowButton>
+      );
+    }
+    return null;
+  }
+
+  function actionButtons(profile: PortalProfile): ReactNode {
+    const isSelf = profile.id === currentUserId;
+    const modifiable = canModify(profile);
+
+    // Own row: "You" badge + view only.
+    if (isSelf) {
+      return (
+        <div className="flex items-center gap-1.5">
+          <IconButton onClick={() => setViewTarget(profile)} title="View account details">
+            <Eye className="h-3.5 w-3.5" strokeWidth={2} />
+          </IconButton>
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-primary-700 dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-300">
+            <UserCheck className="h-3 w-3" strokeWidth={2.4} />
+            You
+          </span>
+        </div>
       );
     }
 
     return (
-      <RowButton tone="primary" onClick={() => openDialog('reactivate', profile)}>
-        <RotateCcw className="h-3 w-3" strokeWidth={2} />
-        Reactivate
-      </RowButton>
+      <div className="flex flex-nowrap items-center justify-end gap-1.5">
+        <IconButton onClick={() => setViewTarget(profile)} title="View account details">
+          <Eye className="h-3.5 w-3.5" strokeWidth={2} />
+        </IconButton>
+        {modifiable ? (
+          <>
+            <IconButton onClick={() => setEditTarget(profile)} title="Edit account">
+              <PencilLine className="h-3.5 w-3.5" strokeWidth={2} />
+            </IconButton>
+            <IconButton onClick={() => setDeleteTarget(profile)} title="Delete account" danger>
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+            </IconButton>
+          </>
+        ) : null}
+        {lifecycleButtons(profile)}
+      </div>
     );
   }
 
   const dialogBusy = pending && dialog !== null;
   const isDanger = dialog?.kind === 'reject' || dialog?.kind === 'deactivate';
 
+  function syncHash(nextScope = scope, nextTab = tab) {
+    const hash = buildHash(nextScope, nextTab);
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', hash);
+    }
+  }
+
+  function selectScope(next: Scope) {
+    setScope(next);
+    setQuery('');
+    syncHash(next, tab);
+  }
+
+  function selectTab(next: TabKey) {
+    setTab(next);
+    syncHash(scope, next);
+  }
+
+  const columnTitle = isPD || currentRole === 'admin' ? 'Actions' : 'Actions';
+
   return (
     <div className="space-y-4">
       {scopes.length > 1 ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Account role">
           {scopes.map((item) => {
             const active = scope === item;
             const pendingInScope = profiles.filter(
@@ -385,12 +533,9 @@ export function UserManagement({
               <button
                 key={item}
                 type="button"
-                onClick={() => {
-                  setScope(item);
-                  setTab('pending');
-                  setQuery('');
-                }}
-                aria-pressed={active}
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectScope(item)}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-[11.5px] font-medium transition-all',
                   active
@@ -491,15 +636,16 @@ export function UserManagement({
         </div>
 
         {/* Filter Pill Tabs matching Screenshot 1 */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-portal-line bg-portal-canvas/40 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-portal-line bg-portal-canvas/40 px-5 py-3" role="tablist" aria-label="Account status">
           {TABS.map((item) => {
             const active = tab === item.key;
             return (
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setTab(item.key)}
-                aria-pressed={active}
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectTab(item.key)}
                 className={cn(
                   'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition-all',
                   active
@@ -550,7 +696,7 @@ export function UserManagement({
                     <th className="px-4 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Contact</th>
                     <th className="px-4 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Status</th>
                     <th className="px-4 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Last Sign-in</th>
-                    <th className="px-5 py-3.5 text-right text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">Admin Actions</th>
+                    <th className="px-5 py-3.5 text-right text-[10.5px] font-bold uppercase tracking-[0.08em] text-portal-muted">{columnTitle}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-portal-line/70">
@@ -561,7 +707,13 @@ export function UserManagement({
                       profile.status === 'active' &&
                       lastAdminProtected;
                     return (
-                      <tr key={profile.id} className="transition-colors hover:bg-portal-canvas/50 dark:hover:bg-white/5">
+                      <tr
+                        key={profile.id}
+                        className={cn(
+                          'transition-colors hover:bg-portal-canvas/50 dark:hover:bg-white/5',
+                          isSelf && 'bg-primary-50/60 dark:bg-primary-950/20',
+                        )}
+                      >
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
                             <Avatar name={profile.fullName} url={null} size={36} />
@@ -581,6 +733,7 @@ export function UserManagement({
                               </div>
                               <p className="mt-0.5 break-all font-mono text-[9px] font-medium text-portal-muted">
                                 {profile.email}
+                                {profile.emailVerified ? ' · verified' : ''}
                               </p>
                             </div>
                           </div>
@@ -622,13 +775,18 @@ export function UserManagement({
             </div>
 
             <ul className="divide-y divide-portal-line lg:hidden">
-              {rows.map((profile) => (
-                <li key={profile.id} className="px-4 py-3.5">
+              {rows.map((profile) => {
+                const isSelf = profile.id === currentUserId;
+                return (
+                <li
+                  key={profile.id}
+                  className={cn('px-4 py-3.5', isSelf && 'bg-primary-50/60 dark:bg-primary-950/20')}
+                >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="text-[12px] font-medium text-portal-ink">{profile.fullName}</p>
-                        {profile.id === currentUserId ? (
+                        {isSelf ? (
                           <Badge tone="primary" dot={false}>
                             You
                           </Badge>
@@ -674,11 +832,12 @@ export function UserManagement({
                     </div>
                   </dl>
 
-                  <div className="mt-2.5 flex flex-wrap gap-1">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {actionButtons(profile)}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </>
         )}
@@ -686,9 +845,9 @@ export function UserManagement({
 
       <p className="flex items-start gap-2 text-[10px] leading-relaxed text-neutral-500">
         <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-[#b45309]" strokeWidth={1.8} />
-        {isPD
-          ? 'Provincial Director accounts can be registered and deactivated here but not edited; district Administrators can view and register Administrators for their own district only, and every change is written to the audit trail.'
-          : 'District Administrators can view the administrator directory and register new administrators for their own district. Editing, approval and lifecycle controls rest with the Provincial Director.'}
+        Provincial Directors can edit and delete any account. Administrators can edit and delete
+        Administrator and Technical Officer accounts in their district. Technical Officers have
+        view-only access. Every change is written to the audit trail.
       </p>
 
       <Modal
@@ -782,13 +941,59 @@ export function UserManagement({
         ) : null}
       </Modal>
 
+      {viewTarget ? (
+        <ViewAccountModal
+          profile={viewTarget}
+          isSelf={viewTarget.id === currentUserId}
+          onClose={() => setViewTarget(null)}
+          onEdit={(p) => {
+            setViewTarget(null);
+            setEditTarget(p);
+          }}
+          onDelete={(p) => {
+            setViewTarget(null);
+            setDeleteTarget(p);
+          }}
+        />
+      ) : null}
+
       {editTarget ? (
-        <EditProfileModal
+        <EditAccountModal
           key={editTarget.id}
           profile={editTarget}
+          isPD={isPD}
           onClose={() => setEditTarget(null)}
         />
       ) : null}
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        title="Delete this account?"
+        variant="danger"
+        confirmLabel={pending && deleteTarget ? 'Deleting…' : 'Yes, Delete'}
+        loading={pending && deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          run(() => deleteUserAccount(deleteTarget.id), 'Account deleted', deleteTarget.id);
+        }}
+        message={
+          deleteTarget ? (
+            <div className="space-y-2">
+              <p className="text-[12px] leading-relaxed text-neutral-600">
+                <span className="font-semibold text-portal-ink">{deleteTarget.fullName}</span>
+                {' · '}
+                {ROLE_LABEL[deleteTarget.role]}
+                {' · '}
+                <span className="font-mono text-[11px]">{deleteTarget.email}</span>
+              </p>
+              <p className="text-[11px] leading-relaxed text-neutral-500">
+                This cannot be undone. Their audit history will be kept.
+              </p>
+            </div>
+          ) : null
+        }
+      />
 
       <ProvisionAccountModal
         open={provisionOpen}
@@ -800,35 +1005,227 @@ export function UserManagement({
   );
 }
 
-function EditProfileModal({
+// ---------------------------------------------------------------------------
+// View modal
+// ---------------------------------------------------------------------------
+
+function ViewAccountModal({
   profile,
+  isSelf,
+  onClose,
+  onEdit,
+  onDelete,
+}: {
+  profile: PortalProfile;
+  isSelf: boolean;
+  onClose: () => void;
+  onEdit: (profile: PortalProfile) => void;
+  onDelete: (profile: PortalProfile) => void;
+}) {
+  const [details, setDetails] = useState<AccountDetails | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAccountDetails(profile.id).then((result) => {
+      if (cancelled) return;
+      if (result.error || !result.details) {
+        setError(result.error ?? messages.actionFailed);
+        return;
+      }
+      setDetails(result.details);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id]);
+
+  const p = details?.profile;
+  const rows: [string, string][] = p
+    ? [
+        ['Official email', p.email + (p.emailVerified ? ' · verified' : '')],
+        ['Mobile number', p.phone || '—'],
+        ['Designation', p.designation || '—'],
+        ['Section / district', p.district ? `${p.district} Section` : 'Provincial Unit'],
+        ['Account created', when(p.createdAt, true)],
+        ['Approved by', p.approvedByName ?? '—'],
+        ['Approved on', when(p.approvedAt, true)],
+        ['Last sign-in', when(p.lastLoginAt, true)],
+        ['Last update', when(p.updatedAt, true)],
+      ]
+    : [];
+
+  return (
+    <Modal
+      open
+      title="Account details"
+      description="Read-only view of this portal account."
+      onClose={onClose}
+      footer={
+        <>
+          {isSelf ? (
+            <Link
+              href={ROLE_HOME_LINK(profile.role)}
+              className="mr-auto inline-flex h-9 items-center rounded-xl border border-primary-200 bg-primary-50 px-4 text-[11.5px] font-semibold text-primary-700 transition-colors hover:bg-primary-100"
+            >
+              Edit in My Profile
+            </Link>
+          ) : null}
+          {details?.permissions.canEdit ? (
+            <button
+              type="button"
+              onClick={() => onEdit(profile)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary-600 px-4 text-[11.5px] font-semibold text-white transition-colors hover:bg-primary-700"
+            >
+              <PencilLine className="h-3.5 w-3.5" strokeWidth={2} />
+              Edit
+            </button>
+          ) : null}
+          {details?.permissions.canDelete ? (
+            <button
+              type="button"
+              onClick={() => onDelete(profile)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-danger-300 px-4 text-[11.5px] font-semibold text-danger-600 transition-colors hover:bg-danger-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+              Delete
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 rounded-xl border border-portal-line bg-white px-4 text-[11.5px] font-semibold text-neutral-600 transition-colors hover:bg-portal-input dark:bg-portal-surface"
+          >
+            Close
+          </button>
+        </>
+      }
+    >
+      {error ? (
+        <p className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2.5 text-[11px] text-danger-700" role="alert">
+          {error}
+        </p>
+      ) : !details || !p ? (
+        <div className="space-y-3" aria-busy="true" aria-label="Loading account details">
+          <div className="flex items-center gap-3">
+            <span className="h-14 w-14 animate-pulse rounded-full bg-portal-input" />
+            <div className="flex-1 space-y-2">
+              <span className="block h-3.5 w-32 animate-pulse rounded bg-portal-input" />
+              <span className="block h-3 w-20 animate-pulse rounded bg-portal-input" />
+            </div>
+          </div>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <span key={i} className="block h-3 w-full animate-pulse rounded bg-portal-input" />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-center gap-3.5">
+            <Avatar name={p.fullName} url={details.avatarUrl} size={56} />
+            <div className="min-w-0">
+              <p className="font-heading text-[15px] font-bold text-portal-ink">{p.fullName}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <Badge tone="primary" dot={false}>
+                  {ROLE_LABEL[p.role]}
+                </Badge>
+                <Badge tone={STATUS_TONE[p.status]}>{STATUS_LABEL[p.status]}</Badge>
+                {p.emailVerified ? (
+                  <Badge tone="success" dot={false}>
+                    Email verified
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <dl className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
+            {rows.map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="font-mono text-[8px] font-bold uppercase tracking-[0.1em] text-portal-muted">
+                  {label}
+                </dt>
+                <dd className="mt-0.5 break-words text-[11.5px] font-medium text-portal-ink">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function ROLE_HOME_LINK(role: Role): string {
+  return role === 'technical_officer' ? '/officer/profile' : '/admin/profile';
+}
+
+// ---------------------------------------------------------------------------
+// Edit modal
+// ---------------------------------------------------------------------------
+
+function EditAccountModal({
+  profile,
+  isPD,
   onClose,
 }: {
   profile: PortalProfile;
+  isPD: boolean;
   onClose: () => void;
 }) {
   const [fullName, setFullName] = useState(profile.fullName);
+  const [email, setEmail] = useState(profile.email);
   const [phone, setPhone] = useState(profile.phone);
-  const [district, setDistrict] = useState<District>(
-    isDistrict(profile.district) ? profile.district : DISTRICTS[0],
+  const [designation, setDesignation] = useState(profile.designation);
+  const [district, setDistrict] = useState<District | ''>(
+    isDistrict(profile.district) ? profile.district : '',
   );
-  const [error, setError] = useState<string | null>(null);
+  const [role, setRole] = useState<Role>(profile.role);
+  const [status, setStatus] = useState<'active' | 'blocked'>(
+    profile.status === 'blocked' ? 'blocked' : 'active',
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
+  const roleChanged = role !== profile.role;
+  const statusChanged = status !== (profile.status === 'blocked' ? 'blocked' : 'active');
+  const dirty =
+    fullName.trim() !== profile.fullName ||
+    email.trim().toLowerCase() !== profile.email.toLowerCase() ||
+    phone.trim() !== profile.phone ||
+    designation.trim() !== profile.designation ||
+    (role !== 'provincial_director' && district !== (isDistrict(profile.district) ? profile.district : '')) ||
+    roleChanged ||
+    statusChanged;
+
+  function validate(): boolean {
+    const next: Record<string, string> = {};
+    if (fullName.trim().length < 3) next.fullName = 'Enter the full name (3+ characters).';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) next.email = 'Enter a valid email address.';
+    if (!/^7\d{8}$/.test(phone.trim())) next.phone = 'Enter the 9-digit mobile number without the leading 0.';
+    if (role !== 'provincial_director' && !district) next.district = 'Select a district.';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
+
   function submit() {
-    setError(null);
+    if (!validate()) return;
     startTransition(async () => {
-      const result = await updateManagedProfile({
+      const result = await updateUserAccount({
         userId: profile.id,
         fullName: fullName.trim(),
+        email: email.trim(),
         phone: phone.trim(),
-        district,
+        designation: designation.trim() || undefined,
+        district: role === 'provincial_director' ? undefined : (district || undefined),
+        role: isPD ? role : undefined,
+        status,
       });
       if (result.error) {
-        setError(result.error);
+        toast.error(result.error, { duration: 7000 });
         return;
       }
-      toast.success('Profile updated.');
+      toast.success('Account updated');
       onClose();
     });
   }
@@ -842,8 +1239,8 @@ function EditProfileModal({
   return (
     <Modal
       open
-      title="Edit staff profile"
-      description="Update the official's name, contact number and district allocation."
+      title="Edit account"
+      description="Update this official's profile details. Every change is written to the audit trail."
       onClose={onClose}
       footer={
         <>
@@ -857,24 +1254,29 @@ function EditProfileModal({
           <button
             type="button"
             onClick={submit}
-            disabled={pending}
+            disabled={pending || !dirty}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary-700 px-3 text-[11px] font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-wait disabled:opacity-60"
           >
             {pending ? (
               <span className="h-3 w-3 animate-spin rounded-full border border-white/40 border-t-white" />
             ) : null}
-            Save changes
+            Save Changes
           </button>
         </>
       }
     >
       <div className="space-y-3.5">
-        <div className="rounded-xl border border-portal-line bg-portal-input px-3.5 py-2.5">
-          <p className="text-[11.5px] font-medium text-portal-ink">{profile.fullName}</p>
-          <p className="mt-0.5 break-all font-mono text-[8.5px] text-neutral-500">
-            {profile.email} · {ROLE_LABEL[profile.role]}
+        {roleChanged ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-amber-800">
+            You are changing this account&rsquo;s role to {ROLE_LABEL[role]}. The officer&rsquo;s portal access
+            and district scope will change immediately.
           </p>
-        </div>
+        ) : null}
+        {statusChanged && status === 'blocked' ? (
+          <p className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-danger-700">
+            This account will be blocked and signed out of the portal.
+          </p>
+        ) : null}
 
         <div>
           <label className="field-label" htmlFor="edit-name">
@@ -884,8 +1286,23 @@ function EditProfileModal({
             id="edit-name"
             value={fullName}
             onChange={(event) => setFullName(event.target.value)}
-            className={inputClass()}
+            className={inputClass(Boolean(errors.fullName))}
           />
+          {errors.fullName ? <p className="mt-1 text-[10px] text-danger-600">{errors.fullName}</p> : null}
+        </div>
+
+        <div>
+          <label className="field-label" htmlFor="edit-email">
+            Official email
+          </label>
+          <input
+            id="edit-email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className={inputClass(Boolean(errors.email))}
+          />
+          {errors.email ? <p className="mt-1 text-[10px] text-danger-600">{errors.email}</p> : null}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -900,33 +1317,82 @@ function EditProfileModal({
               onChange={(event) =>
                 setPhone(event.target.value.replace(/\D/g, '').slice(0, 9))
               }
+              className={inputClass(Boolean(errors.phone))}
+            />
+            {errors.phone ? <p className="mt-1 text-[10px] text-danger-600">{errors.phone}</p> : null}
+          </div>
+          <div>
+            <label className="field-label" htmlFor="edit-designation">
+              Designation
+            </label>
+            <input
+              id="edit-designation"
+              value={designation}
+              onChange={(event) => setDesignation(event.target.value)}
               className={inputClass()}
             />
           </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="field-label" htmlFor="edit-district">
-              District office
+              Section / district
             </label>
             <select
               id="edit-district"
               value={district}
+              disabled={role === 'provincial_director'}
               onChange={(event) => setDistrict(event.target.value as District)}
-              className={inputClass()}
+              className={inputClass(Boolean(errors.district))}
             >
+              <option value="">Select district…</option>
               {DISTRICTS.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>
               ))}
             </select>
+            {errors.district ? <p className="mt-1 text-[10px] text-danger-600">{errors.district}</p> : null}
+          </div>
+          <div>
+            <label className="field-label" htmlFor="edit-role">
+              Role{isPD ? '' : ' (read only)'}
+            </label>
+            <select
+              id="edit-role"
+              value={role}
+              disabled={!isPD}
+              onChange={(event) => {
+                const next = event.target.value as Role;
+                setRole(next);
+                if (next === 'provincial_director') setDistrict('');
+              }}
+              className={inputClass()}
+            >
+              {(['provincial_director', 'admin', 'technical_officer'] as Role[]).map((item) => (
+                <option key={item} value={item}>
+                  {ROLE_LABEL[item]}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
-        {error ? (
-          <p className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-danger-700" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <div>
+          <label className="field-label" htmlFor="edit-status">
+            Status
+          </label>
+          <select
+            id="edit-status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as 'active' | 'blocked')}
+            className={inputClass()}
+          >
+            <option value="active">Active</option>
+            <option value="blocked">Blocked</option>
+          </select>
+        </div>
       </div>
     </Modal>
   );

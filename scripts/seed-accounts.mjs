@@ -21,10 +21,20 @@ const admin = createClient(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
+// Passwords come from .env.local (SEED_* vars) — never commit real credentials.
+const pw = (name) => {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`Missing ${name} in .env.local (see scripts/seed-accounts.mjs).`);
+    process.exit(1);
+  }
+  return value;
+};
+
 const ACCOUNTS = [
   {
     email: 'jayasuriya@spid.gov.lk',
-    password: 'SouthernWater@2026',
+    password: pw('SEED_PD_PASSWORD'),
     fullName: 'K. Jayasuriya',
     phone: '771234001',
     role: 'provincial_director',
@@ -34,7 +44,7 @@ const ACCOUNTS = [
   },
   {
     email: 'chaminda.rajapaksa@spid.gov.lk',
-    password: 'Admin@2026',
+    password: pw('SEED_ADMIN_PASSWORD'),
     fullName: 'C. Rajapaksa',
     phone: '771234002',
     role: 'admin',
@@ -44,7 +54,7 @@ const ACCOUNTS = [
   },
   {
     email: 'nimal.fernando@spid.gov.lk',
-    password: 'Officer@2026',
+    password: pw('SEED_OFFICER_PASSWORD'),
     fullName: 'N. Fernando',
     phone: '771234003',
     role: 'technical_officer',
@@ -54,7 +64,7 @@ const ACCOUNTS = [
   },
   {
     email: 'kasun.silva@spid.gov.lk',
-    password: 'Officer@2026',
+    password: pw('SEED_OFFICER_PASSWORD'),
     fullName: 'K. Silva',
     phone: '771234004',
     role: 'technical_officer',
@@ -64,7 +74,7 @@ const ACCOUNTS = [
   },
   {
     email: 'dilani.perera@spid.gov.lk',
-    password: 'Pending@2026',
+    password: pw('SEED_PENDING_PASSWORD'),
     fullName: 'D. Perera',
     phone: '771234005',
     role: 'technical_officer',
@@ -74,7 +84,7 @@ const ACCOUNTS = [
   },
   {
     email: 'ruwan.jayawardena@spid.gov.lk',
-    password: 'Officer@2026',
+    password: pw('SEED_OFFICER_PASSWORD'),
     fullName: 'R. Jayawardena',
     phone: '771234006',
     role: 'technical_officer',
@@ -169,9 +179,8 @@ async function main() {
       `${row.status.padEnd(8)}  ${row.role.padEnd(18)}  ${(row.district ?? '—').padEnd(12)}  ${row.email}`,
     );
   }
-  console.log('\nPasswords (test only):');
-  for (const row of results) console.log(`  ${row.email}  ${row.password}`);
-  console.log('\nDelete these accounts before the production rollout.\n');
+  console.log('\nAccounts seeded. Passwords are read from SEED_* vars in .env.local.');
+  console.log('Change them before any production rollout.\n');
 }
 
 main().catch((error) => {

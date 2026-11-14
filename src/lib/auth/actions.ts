@@ -19,13 +19,16 @@ import {
   approveProfile,
   changeProfileRole,
   deactivateProfile,
+  deleteProfile,
   findProfileByEmail,
   findProfileById,
   markLogin,
   reactivateProfile,
+  listProfiles,
   registerFailedLogin,
   registerProfile,
   rejectProfile,
+  touchProfile,
 } from '@/lib/demo/store';
 import { messages } from '@/lib/messages';
 import {
@@ -39,6 +42,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { countActiveAdmins, getPortalProfileByEmail, getPortalProfileById } from '@/lib/users';
 import {
+  accountEditSchema,
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
@@ -49,6 +53,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   roleChangeSchema,
+  type AccountEditValues,
   type ChangePasswordValues,
   type ForgotPasswordValues,
   type LoginValues,
@@ -237,11 +242,27 @@ export async function signIn(values: LoginValues): Promise<AuthActionResult> {
       await supabase.auth.signOut();
       await clearClientCookies();
       if (failure) return failure;
+      await recordAuthEvent('login_failed', {
+        userId: data.user.id,
+        email,
+        ip,
+        userAgent,
+        details: 'missing_profile_or_role',
+      });
       return { error: messages.accountNoRole };
     }
 
     const admin = createAdminClient();
-    if (admin) await admin.rpc('reset_failed_login', { p_user_id: profile.id });
+    if (admin) {
+      await admin.rpc('reset_failed_login', { p_user_id: profile.id });
+      if (data.user.email_confirmed_at) {
+        await admin
+          .from('profiles')
+          .update({ email_verified_at: new Date().toISOString() })
+          .eq('id', profile.id)
+          .is('email_verified_at', null);
+      }
+    }
 
     await recordAuthEvent('login_success', {
       userId: profile.id,
@@ -739,6 +760,7 @@ export async function reactivateUser(userId: string): Promise<AdminActionResult>
 export async function deactivateUser(userId: string): Promise<AdminActionResult> {
   const admin = await requireAdmin();
   if (!admin) return { error: messages.actionFailed };
+  if (userId === admin.id) return { error: 'You cannot deactivate your own account.' };
 
   if (isDemoMode()) {
     if (!findProfileById(userId)) return { error: messages.actionFailed };
@@ -901,7 +923,8 @@ export async function provisionAccount(values: ProvisionValues): Promise<AdminAc
     return { error: parsed.error.issues[0]?.message ?? messages.validationFailed };
   }
 
-  const { fullName, role, phone, email, password } = parsed.data;
+  const { fullName, role, phone, email } = parsed.data;
+  const password = parsed.data.password || '';
   const district =
     role === 'provincial_director' ? '' : (parsed.data.district ?? '').trim();
 
@@ -916,7 +939,7 @@ export async function provisionAccount(values: ProvisionValues): Promise<AdminAc
   }
 
   if (await getPortalProfileByEmail(email)) {
-    return { error: 'An account with this email already exists.' };
+    return { error: 'This email is already registered.' };
   }
 
   const designation = district
@@ -924,42 +947,86 @@ export async function provisionAccount(values: ProvisionValues): Promise<AdminAc
     : ROLE_LABEL[role];
 
   if (isDemoMode()) {
-    const profile = registerProfile({ fullName, email, password, phone, role, district });
+    const profile = registerProfile({
+      fullName,
+      email,
+      password: password || `Demo-${Date.now().toString(36)}!`,
+      phone,
+      role,
+      district,
+    });
     approveProfile(profile.id, { adminId: admin.id, role, district });
   } else {
     const service = createAdminClient();
     if (!service) return { error: CONFIG_ERROR };
 
-    const { data, error } = await service.auth.admin.createUser({
-      email: email.toLowerCase(),
-      password,
-      email_confirm: true,
-      app_metadata: { role },
-      user_metadata: { full_name: fullName, phone, designation, role, district },
-    });
-    if (error || !data.user) {
-      return { error: 'Unable to create the account. The email may already be registered.' };
-    }
+    if (password) {
+      const { data, error } = await service.auth.admin.createUser({
+        email: email.toLowerCase(),
+        password,
+        email_confirm: true,
+        app_metadata: { role },
+        user_metadata: { full_name: fullName, phone, designation, role, district },
+      });
+      if (error || !data.user) {
+        return { error: 'Unable to create the account. The email may already be registered.' };
+      }
 
-    const { error: profileError } = await service.from('profiles').upsert({
-      id: data.user.id,
-      email: email.toLowerCase(),
-      full_name: fullName,
-      phone,
-      designation,
-      district: district || null,
-      role,
-      status: 'active',
-      failed_attempts: 0,
-      last_failed_at: null,
-      blocked_at: null,
-      blocked_reason: null,
-      approved_by: admin.id,
-      approved_at: new Date().toISOString(),
-    });
-    if (profileError) {
-      await service.auth.admin.deleteUser(data.user.id);
-      return { error: messages.actionFailed };
+      const { error: profileError } = await service.from('profiles').upsert({
+        id: data.user.id,
+        email: email.toLowerCase(),
+        full_name: fullName,
+        phone,
+        designation,
+        district: district || null,
+        role,
+        status: 'active',
+        failed_attempts: 0,
+        last_failed_at: null,
+        blocked_at: null,
+        blocked_reason: null,
+        approved_by: admin.id,
+        approved_at: new Date().toISOString(),
+      });
+      if (profileError) {
+        await service.auth.admin.deleteUser(data.user.id);
+        return { error: messages.actionFailed };
+      }
+    } else {
+      // No password supplied: send an invitation email instead of showing one.
+      const headerStore = await headers();
+      const origin = getSiteUrl(headerStore.get('origin'));
+      const { data, error } = await service.auth.admin.inviteUserByEmail(
+        email.toLowerCase(),
+        {
+          data: { full_name: fullName, phone, designation, role, district },
+          redirectTo: `${origin}/auth/callback?next=/pending-approval`,
+        },
+      );
+      if (error || !data.user) {
+        return { error: 'Unable to invite this email. It may already be registered.' };
+      }
+
+      const { error: profileError } = await service.from('profiles').upsert({
+        id: data.user.id,
+        email: email.toLowerCase(),
+        full_name: fullName,
+        phone,
+        designation,
+        district: district || null,
+        role,
+        status: 'active',
+        failed_attempts: 0,
+        last_failed_at: null,
+        blocked_at: null,
+        blocked_reason: null,
+        approved_by: admin.id,
+        approved_at: new Date().toISOString(),
+      });
+      if (profileError) {
+        await service.auth.admin.deleteUser(data.user.id);
+        return { error: messages.actionFailed };
+      }
     }
   }
 
@@ -1031,7 +1098,9 @@ export async function updateManagedProfile(values: ManagedProfileValues): Promis
 }
 
 /** A signed-in official updates their own staff details. */
-export async function updateOwnProfile(values: OwnProfileValues): Promise<AdminActionResult> {
+export async function updateOwnProfile(
+  values: OwnProfileValues,
+): Promise<AdminActionResult & { updatedAt?: string | null }> {
   const user = await getSessionUser();
   if (!user) return { error: messages.sessionExpired };
 
@@ -1055,6 +1124,7 @@ export async function updateOwnProfile(values: OwnProfileValues): Promise<AdminA
     profile.phone = parsed.data.phone;
     profile.district = district;
     profile.designation = designation;
+    touchProfile(profile);
   } else {
     if (!isSupabaseConfigured()) return { error: CONFIG_ERROR };
     const service = createAdminClient();
@@ -1081,11 +1151,13 @@ export async function updateOwnProfile(values: OwnProfileValues): Promise<AdminA
   revalidatePath('/officer/profile');
   revalidatePath('/admin/dashboard');
   revalidatePath('/officer/dashboard');
-  return { ok: true };
+  return { ok: true, updatedAt: await touchOwnUpdatedAt(user.id) };
 }
 
 /** Change the signed-in official's password after verifying the current one. */
-export async function changeOwnPassword(values: ChangePasswordValues): Promise<AuthActionResult> {
+export async function changeOwnPassword(
+  values: ChangePasswordValues,
+): Promise<AuthActionResult & { updatedAt?: string | null }> {
   const user = await getSessionUser();
   if (!user) return { error: messages.sessionExpired };
 
@@ -1101,6 +1173,7 @@ export async function changeOwnPassword(values: ChangePasswordValues): Promise<A
       return { error: 'The current password you entered is incorrect.' };
     }
     profile.password = parsed.data.password;
+    touchProfile(profile);
   } else {
     if (!isSupabaseConfigured()) return { error: CONFIG_ERROR };
     const supabase = await createClient();
@@ -1124,12 +1197,12 @@ export async function changeOwnPassword(values: ChangePasswordValues): Promise<A
     ip,
     userAgent,
   });
-  return { ok: true };
+  return { ok: true, updatedAt: await touchOwnUpdatedAt(user.id) };
 }
 
 /** Upload (or replace) the signed-in official's avatar in the public avatars bucket. */
 export async function uploadAvatar(formData: FormData): Promise<
-  { error?: string; ok?: true; avatarUrl?: string | null }
+  { error?: string; ok?: true; avatarUrl?: string | null; updatedAt?: string | null }
 > {
   const user = await getSessionUser();
   if (!user) return { error: messages.sessionExpired };
@@ -1174,11 +1247,19 @@ export async function uploadAvatar(formData: FormData): Promise<
   const { revalidatePath } = await import('next/cache');
   revalidatePath('/admin/profile');
   revalidatePath('/officer/profile');
-  return { ok: true, avatarUrl: avatarPublicUrl(path) };
+  return {
+    ok: true,
+    avatarUrl: avatarPublicUrl(path),
+    updatedAt: await touchOwnUpdatedAt(user.id),
+  };
 }
 
 /** Remove the signed-in official's avatar. */
-export async function removeAvatar(): Promise<{ error?: string; ok?: true }> {
+export async function removeAvatar(): Promise<{
+  error?: string;
+  ok?: true;
+  updatedAt?: string | null;
+}> {
   const user = await getSessionUser();
   if (!user) return { error: messages.sessionExpired };
   if (isDemoMode()) return { error: 'Avatar uploads require the Supabase Storage deployment.' };
@@ -1196,5 +1277,344 @@ export async function removeAvatar(): Promise<{ error?: string; ok?: true }> {
   const { revalidatePath } = await import('next/cache');
   revalidatePath('/admin/profile');
   revalidatePath('/officer/profile');
+  return { ok: true, updatedAt: await touchOwnUpdatedAt(user.id) };
+}
+
+// ---------------------------------------------------------------------------
+// Account management: view / edit / delete with role-based permissions
+// ---------------------------------------------------------------------------
+
+type AccountActor = { id: string; role: Role; district: string };
+
+async function requireAccountActor(): Promise<AccountActor | null> {
+  const user = await getSessionUser();
+  if (!user) return null;
+  return { id: user.id, role: user.role, district: user.district };
+}
+
+function inActorDistrict(actor: AccountActor, target: { district: string }): boolean {
+  return actor.role === 'provincial_director' || target.district === actor.district;
+}
+
+/** View: PD sees everyone; admins see their district plus all Provincial Directors; TOs view-only on other TOs. */
+function canViewAccount(actor: AccountActor, target: { role: Role; district: string }): boolean {
+  if (actor.role === 'provincial_director') return true;
+  if (actor.role === 'admin') {
+    return target.role === 'provincial_director' || inActorDistrict(actor, target);
+  }
+  return target.role === 'technical_officer';
+}
+
+/** Edit/Delete: PD on everyone; admin on admin+TO within own district; TO never. */
+function canModifyAccount(actor: AccountActor, target: { role: Role; district: string }): boolean {
+  if (actor.role === 'provincial_director') return true;
+  if (actor.role === 'admin') {
+    return (
+      target.role !== 'provincial_director' &&
+      (target.role === 'admin' || target.role === 'technical_officer') &&
+      inActorDistrict(actor, target)
+    );
+  }
+  return false;
+}
+
+async function countActiveProvincialDirectors(service: ReturnType<typeof createAdminClient>): Promise<number> {
+  if (isDemoMode()) {
+    return listProfiles().filter(
+      (profile) => profile.role === 'provincial_director' && profile.status === 'active' && !profile.deletedAt,
+    ).length;
+  }
+  if (!service) return 0;
+  const { count } = await service
+    .from('profiles')
+    .select('id', { count: 'exact', head: true })
+    .eq('role', 'provincial_director')
+    .eq('status', 'active')
+    .is('deleted_at', null);
+  return count ?? 0;
+}
+
+async function touchOwnUpdatedAt(userId: string): Promise<string | null> {
+  if (isDemoMode()) {
+    const profile = findProfileById(userId);
+    if (profile) touchProfile(profile);
+    return profile?.updatedAt ?? null;
+  }
+  const service = createAdminClient();
+  if (!service) return null;
+  const { data } = await service
+    .from('profiles')
+    .update({ updated_at: new Date().toISOString() })
+    .eq('id', userId)
+    .select('updated_at')
+    .maybeSingle();
+  return typeof data?.updated_at === 'string' ? data.updated_at : null;
+}
+
+export type AccountDetails = {
+  profile: {
+    id: string;
+    fullName: string;
+    email: string;
+    role: Role;
+    status: AccountStatus;
+    district: string;
+    phone: string;
+    designation: string;
+    createdAt: string;
+    updatedAt: string | null;
+    approvedByName: string | null;
+    approvedAt: string | null;
+    lastLoginAt: string | null;
+    failedAttempts: number;
+    emailVerified: boolean;
+  };
+  avatarUrl: string | null;
+  permissions: { canEdit: boolean; canDelete: boolean };
+};
+
+/** Read-only account details for the View modal. Never returns secrets. */
+export async function getAccountDetails(userId: string): Promise<
+  { error?: string; details?: AccountDetails }
+> {
+  const actor = await requireAccountActor();
+  if (!actor) return { error: messages.sessionExpired };
+
+  const profile = isDemoMode()
+    ? findProfileById(userId)
+    : await getPortalProfileById(userId);
+  if (!profile || profile.deletedAt) return { error: messages.actionFailed };
+  if (!canViewAccount(actor, profile)) return { error: messages.permissionDenied };
+
+  const approver = profile.approvedBy
+    ? isDemoMode()
+      ? findProfileById(profile.approvedBy)
+      : await getPortalProfileById(profile.approvedBy)
+    : null;
+
+  let avatarUrl: string | null = null;
+  if (!isDemoMode() && isServiceRoleConfigured()) {
+    const service = createAdminClient();
+    if (service) {
+      const { data } = await service.auth.admin.getUserById(userId);
+      const meta = data?.user?.user_metadata as Record<string, unknown> | undefined;
+      avatarUrl = avatarPublicUrl(meta?.avatar_path);
+    }
+  }
+
+  const canModify = canModifyAccount(actor, profile);
+  return {
+    details: {
+      profile: {
+        id: profile.id,
+        fullName: profile.fullName,
+        email: profile.email,
+        role: profile.role,
+        status: profile.status,
+        district: profile.district,
+        phone: profile.phone,
+        designation: profile.designation,
+        createdAt: profile.createdAt,
+        updatedAt: profile.updatedAt ?? null,
+        approvedByName: approver?.fullName ?? null,
+        approvedAt: profile.approvedAt,
+        lastLoginAt: profile.lastLoginAt,
+        failedAttempts: profile.failedAttempts,
+        emailVerified: profile.emailVerified,
+      },
+      avatarUrl,
+      permissions: {
+        canEdit: canModify && profile.id !== actor.id,
+        canDelete: canModify && profile.id !== actor.id,
+      },
+    },
+  };
+}
+
+/** Edit a managed account. Role is only changeable by the Provincial Director. */
+export async function updateUserAccount(values: AccountEditValues): Promise<AdminActionResult> {
+  const actor = await requireAccountActor();
+  if (!actor) return { error: messages.sessionExpired };
+
+  const parsed = accountEditSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? messages.validationFailed };
+  }
+  const input = parsed.data;
+
+  const target = isDemoMode()
+    ? findProfileById(input.userId)
+    : await getPortalProfileById(input.userId);
+  if (!target || target.deletedAt) return { error: messages.actionFailed };
+  if (!canModifyAccount(actor, target)) return { error: messages.permissionDenied };
+
+  const isSelf = target.id === actor.id;
+  const wantsRoleChange = input.role !== undefined && input.role !== target.role;
+  const wantsStatusChange =
+    input.status !== undefined && input.status !== target.status;
+
+  if (isSelf && (wantsRoleChange || wantsStatusChange)) {
+    return { error: 'You cannot change your own role or status.' };
+  }
+  if (wantsRoleChange && actor.role !== 'provincial_director') {
+    return { error: 'Only the Provincial Director can change roles.' };
+  }
+
+  const newRole = input.role ?? target.role;
+  const newDistrict =
+    newRole === 'provincial_director' ? '' : (input.district ?? target.district).trim();
+  if (newRole !== 'provincial_director' && !newDistrict) {
+    return { error: messages.validationFailed };
+  }
+
+  const newEmail = input.email.trim().toLowerCase();
+  if (newEmail !== target.email.toLowerCase()) {
+    const existing = await getPortalProfileByEmail(newEmail);
+    if (existing && existing.id !== target.id) {
+      return { error: 'This email already belongs to another account.' };
+    }
+  }
+
+  const newStatus = input.status;
+  const designation =
+    input.designation?.trim() ||
+    (newDistrict ? `${ROLE_LABEL[newRole]} — ${newDistrict}` : ROLE_LABEL[newRole]);
+
+  const changes: Record<string, unknown> = {};
+  if (target.fullName !== input.fullName) changes.full_name = input.fullName;
+  if (target.email.toLowerCase() !== newEmail) changes.email = newEmail;
+  if ((target.phone ?? '') !== input.phone) changes.phone = input.phone;
+  if ((target.district ?? '') !== newDistrict) changes.district = newDistrict || null;
+  if (target.designation !== designation) changes.designation = designation;
+  if (target.role !== newRole) changes.role = newRole;
+  if (newStatus && target.status !== newStatus) {
+    changes.status = newStatus;
+    if (newStatus === 'blocked') {
+      changes.blocked_at = new Date().toISOString();
+      changes.blocked_reason = 'Blocked by administrator';
+    } else {
+      changes.failed_attempts = 0;
+      changes.last_failed_at = null;
+      changes.blocked_at = null;
+      changes.blocked_reason = null;
+    }
+  }
+  if (Object.keys(changes).length === 0) return { ok: true };
+
+  // Last active Provincial Director cannot lose that status or role.
+  if (
+    target.role === 'provincial_director' &&
+    target.status === 'active' &&
+    (newRole !== 'provincial_director' || newStatus === 'blocked')
+  ) {
+    const service = isDemoMode() ? null : createAdminClient();
+    if ((await countActiveProvincialDirectors(service)) <= 1) {
+      return { error: 'The last active Provincial Director cannot be changed.' };
+    }
+  }
+
+  const { ip, userAgent } = await requestMeta();
+  const detail = JSON.stringify({ target: target.email, changes });
+
+  if (isDemoMode()) {
+    const profile = findProfileById(target.id)!;
+    profile.fullName = input.fullName;
+    profile.email = newEmail;
+    profile.phone = input.phone;
+    profile.district = newDistrict;
+    profile.designation = designation;
+    profile.role = newRole;
+    if (newStatus) profile.status = newStatus;
+    touchProfile(profile);
+  } else {
+    const service = createAdminClient();
+    if (!service) return { error: CONFIG_ERROR };
+
+    const { error } = await service.from('profiles').update(changes).eq('id', target.id);
+    if (error) return { error: messages.actionFailed };
+
+    const meta: Record<string, unknown> = {};
+    if (target.email.toLowerCase() !== newEmail) meta.email = newEmail;
+    if (target.fullName !== input.fullName || target.phone !== input.phone || newDistrict !== (target.district ?? '')) {
+      meta.user_metadata = {
+        full_name: input.fullName,
+        phone: input.phone,
+        district: newDistrict,
+      };
+    }
+    if (target.role !== newRole) {
+      meta.app_metadata = { role: newRole };
+    }
+    if (Object.keys(meta).length > 0) {
+      await service.auth.admin.updateUserById(target.id, meta);
+    }
+  }
+
+  await recordAuthEvent('account_updated', {
+    userId: target.id,
+    email: newEmail,
+    ip,
+    userAgent,
+    details: detail,
+  });
+
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/users');
+  revalidatePath('/admin/audit-log');
+  return { ok: true };
+}
+
+/** Soft-delete an account: deleted_at is set, audit history is kept. */
+export async function deleteUserAccount(userId: string): Promise<AdminActionResult> {
+  const actor = await requireAccountActor();
+  if (!actor) return { error: messages.sessionExpired };
+
+  const target = isDemoMode()
+    ? findProfileById(userId)
+    : await getPortalProfileById(userId);
+  if (!target || target.deletedAt) return { error: messages.actionFailed };
+  if (!canModifyAccount(actor, target)) return { error: messages.permissionDenied };
+  if (target.id === actor.id) {
+    return { error: 'You cannot delete your own account.' };
+  }
+
+  if (target.role === 'provincial_director' && target.status === 'active') {
+    const service = isDemoMode() ? null : createAdminClient();
+    if ((await countActiveProvincialDirectors(service)) <= 1) {
+      return { error: 'The last active Provincial Director cannot be deleted.' };
+    }
+  }
+
+  const { ip, userAgent } = await requestMeta();
+
+  if (isDemoMode()) {
+    deleteProfile(target.id);
+  } else {
+    const service = createAdminClient();
+    if (!service) return { error: CONFIG_ERROR };
+    const { error } = await service
+      .from('profiles')
+      .update({ deleted_at: new Date().toISOString(), status: 'deactivated' })
+      .eq('id', target.id);
+    if (error) return { error: messages.actionFailed };
+    try {
+      await service.auth.admin.deleteUser(target.id);
+    } catch {
+      // Profile is already soft-deleted; auth cleanup is best effort.
+    }
+  }
+
+  await recordAuthEvent('account_deleted', {
+    userId: target.id,
+    email: target.email,
+    ip,
+    userAgent,
+    details: JSON.stringify({ target: target.email, role: target.role }),
+  });
+
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/users');
+  revalidatePath('/admin/dashboard');
+  revalidatePath('/admin/audit-log');
   return { ok: true };
 }

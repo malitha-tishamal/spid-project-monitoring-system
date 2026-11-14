@@ -24,11 +24,11 @@ export function Panel({
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-portal-line px-5 py-4">
         <div>
-          <h2 className="font-heading text-[15px] font-bold leading-tight text-portal-ink">
+          <h2 className="font-heading text-base font-extrabold leading-tight text-slate-950 dark:text-white">
             {title}
           </h2>
           {subtitle ? (
-            <p className="mt-0.5 text-xs text-portal-subtext">{subtitle}</p>
+            <p className="mt-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300">{subtitle}</p>
           ) : null}
         </div>
         {action}

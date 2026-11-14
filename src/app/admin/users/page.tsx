@@ -5,7 +5,7 @@ import { UserManagement } from '@/components/admin/UserManagement';
 import { Badge } from '@/components/ui/Badge';
 import { isAdminRole } from '@/lib/auth/roles';
 import { getSessionUser } from '@/lib/auth/session';
-import { countActiveAdmins, listPortalProfiles } from '@/lib/users';
+import { countPendingProfiles, listPortalProfiles } from '@/lib/users';
 
 export const metadata: Metadata = {
   title: 'User Management',
@@ -18,10 +18,16 @@ export default async function AdminUsersPage() {
   if (!user) redirect('/login');
   if (!isAdminRole(user.role)) redirect('/officer/dashboard');
 
-  const [profiles, activeAdminCount] = await Promise.all([
-    listPortalProfiles(),
-    countActiveAdmins(),
-  ]);
+  const allProfiles = await listPortalProfiles();
+  // District Administrators only see their own district's accounts plus the
+  // province-wide Provincial Director directory (view only).
+  const profiles =
+    user.role === 'provincial_director'
+      ? allProfiles
+      : allProfiles.filter(
+          (profile) =>
+            profile.role === 'provincial_director' || profile.district === user.district,
+        );
 
   const pending = profiles.filter((profile) => profile.status === 'pending').length;
 
@@ -55,7 +61,6 @@ export default async function AdminUsersPage() {
         currentUserId={user.id}
         currentRole={user.role}
         currentDistrict={user.district}
-        activeAdminCount={activeAdminCount}
       />
     </div>
   );

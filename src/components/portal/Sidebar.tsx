@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   Database,
   FolderKanban,
-  Globe2,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -21,12 +20,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { signOut, signOutEverywhere } from '@/lib/auth/actions';
+import { signOut } from '@/lib/auth/actions';
 import { isAdminRole, ROLE_LABEL, ROLE_SCOPE } from '@/lib/auth/roles';
 import type { SessionUser } from '@/lib/auth/types';
 import { cn } from '@/lib/utils';
 import { Avatar } from './Avatar';
-import { Modal } from '@/components/ui/Modal';
+import { useUserAvatar } from './UserAvatarContext';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 type NavItem = {
   label: string;
@@ -56,7 +56,7 @@ const ADMIN_NAV: NavGroup[] = [
     items: [
       { label: 'Digital Asset Vault', icon: Database, soon: true },
       { label: 'User Management', href: '/admin/users', icon: Users, badge: 'pending' },
-      { label: 'Audit & Compliance', href: '/admin/audit-log', icon: ShieldCheck },
+      { label: 'Security Logs', href: '/admin/audit-log', icon: ShieldCheck },
       { label: 'Notifications', icon: BellRing, soon: true },
     ],
   },
@@ -99,6 +99,8 @@ export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps)
   const profileHref = isAdminRole(user.role) ? '/admin/profile' : '/officer/profile';
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [signingOut, startSignOut] = useTransition();
+  const avatar = useUserAvatar();
+  const avatarUrl = avatar ? avatar.avatarUrl : (user.avatarUrl ?? null);
 
   return (
     <>
@@ -217,7 +219,7 @@ export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps)
         <div className="border-t border-portal-line p-3.5">
           <div className="flex items-center gap-3 rounded-2xl border border-portal-line bg-portal-canvas/70 px-3.5 py-3 shadow-card dark:bg-portal-surface">
             <div className="relative shrink-0">
-              <Avatar name={user.fullName} url={user.avatarUrl} size={38} />
+              <Avatar name={user.fullName} url={avatarUrl} size={38} />
               <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-portal-surface" />
             </div>
             <div className="min-w-0 flex-1">
@@ -252,52 +254,22 @@ export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps)
         </div>
       </aside>
 
-      <Modal
+      <ConfirmModal
         open={confirmLogout}
-        tone="danger"
-        title="Confirm Logout"
-        description="Are you sure you want to log out of your account? Unsaved changes on open pages will be lost."
+        title="Log out of SPID?"
+        message="You will need to sign in again to access the Record Room."
+        confirmLabel={signingOut ? 'Signing out…' : 'Yes, Log Out'}
+        cancelLabel="Stay signed in"
+        variant="danger"
+        loading={signingOut}
         onClose={() => setConfirmLogout(false)}
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setConfirmLogout(false)}
-              className="h-9 rounded-xl border border-portal-line bg-white px-4 text-[11.5px] font-semibold text-neutral-600 transition-colors hover:bg-portal-input dark:bg-portal-surface"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={signingOut}
-              onClick={() => startSignOut(async () => { setConfirmLogout(false); await signOutEverywhere(); })}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-portal-line px-4 text-[11.5px] font-semibold text-neutral-600 transition-colors hover:bg-portal-input disabled:opacity-50"
-            >
-              <Globe2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-              Everywhere
-            </button>
-            <button
-              type="button"
-              disabled={signingOut}
-              onClick={() => startSignOut(async () => { setConfirmLogout(false); await signOut(); })}
-              className="flex h-9 items-center gap-1.5 rounded-xl bg-danger-600 px-4 text-[11.5px] font-semibold text-white transition-colors hover:bg-danger-700 disabled:opacity-50"
-            >
-              <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
-              {signingOut ? 'Signing out…' : 'Logout'}
-            </button>
-          </>
+        onConfirm={() =>
+          startSignOut(async () => {
+            setConfirmLogout(false);
+            await signOut();
+          })
         }
-      >
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger-100 text-danger-600 dark:bg-danger-50">
-            <LogOut className="h-5 w-5" strokeWidth={1.8} />
-          </span>
-          <p className="text-[12px] leading-relaxed text-neutral-600">
-            You are signed in as <span className="font-semibold text-portal-ink">{user.fullName}</span>{' '}
-            ({roleLine}). Signing out ends this session and returns you to the official portal login.
-          </p>
-        </div>
-      </Modal>
+      />
     </>
   );
 }

@@ -7,7 +7,7 @@ import { getSessionUser } from '@/lib/auth/session';
 import { listAuditEntries } from '@/lib/users';
 
 export const metadata: Metadata = {
-  title: 'Audit & Compliance',
+  title: 'Security Logs',
 };
 
 export const dynamic = 'force-dynamic';

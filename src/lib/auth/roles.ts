@@ -34,6 +34,27 @@ export function isRole(value: unknown): value is Role {
   return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
 }
 
+const ROLE_ALIASES: Record<string, Role> = {
+  provincial_director: 'provincial_director',
+  provincialdirector: 'provincial_director',
+  'provincial director': 'provincial_director',
+  pd: 'provincial_director',
+  admin: 'admin',
+  administrator: 'admin',
+  technical_officer: 'technical_officer',
+  technicalofficer: 'technical_officer',
+  'technical officer': 'technical_officer',
+  officer: 'technical_officer',
+  to: 'technical_officer',
+};
+
+/** Normalize any incoming role string (case, spaces, underscores) to a Role. */
+export function normalizeRole(value: unknown): Role | null {
+  if (typeof value !== 'string') return null;
+  const key = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return ROLE_ALIASES[key] ?? ROLE_ALIASES[key.replace(/_/g, '')] ?? null;
+}
+
 export function isAdminRole(role: Role | null | undefined): role is AdminRole {
   return role === 'provincial_director' || role === 'admin';
 }
@@ -47,8 +68,8 @@ export function roleWithDistrict(role: Role, district: string | null | undefined
 export function roleFromMetadata(...sources: unknown[]): Role | null {
   for (const source of sources) {
     if (source && typeof source === 'object') {
-      const role = (source as Record<string, unknown>).role;
-      if (isRole(role)) return role;
+      const role = normalizeRole((source as Record<string, unknown>).role);
+      if (role) return role;
     }
   }
   return null;

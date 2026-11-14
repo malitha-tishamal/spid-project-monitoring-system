@@ -6,11 +6,12 @@ import type { SessionUser } from '@/lib/auth/types';
 import { SessionTimer } from './SessionTimer';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { UserAvatarProvider } from './UserAvatarContext';
 
 const PAGE_TITLES: Record<string, string> = {
   '/admin/dashboard': 'Provincial Overview',
   '/admin/users': 'User Management',
-  '/admin/audit-log': 'Audit & Compliance',
+  '/admin/audit-log': 'Security Logs',
   '/admin/profile': 'Profile Management',
   '/officer/dashboard': 'Field Operations',
   '/officer/profile': 'Profile Management',
@@ -48,6 +49,7 @@ export function PortalShell({
   }, [open]);
 
   return (
+    <UserAvatarProvider initialUrl={user.avatarUrl ?? null}>
     <div className="min-h-screen bg-portal-canvas">
       <Sidebar
         user={user}
@@ -86,5 +88,6 @@ export function PortalShell({
 
       {sessionExpiresAt ? <SessionTimer expiresAt={sessionExpiresAt} /> : null}
     </div>
+    </UserAvatarProvider>
   );
 }

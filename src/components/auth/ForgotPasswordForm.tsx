@@ -110,7 +110,7 @@ export function ForgotPasswordForm() {
           inputMode="email"
           autoComplete="username"
           spellCheck={false}
-          placeholder="name@spid.gov.lk"
+          placeholder="name@example.com"
           icon={<IdCard className="h-4 w-4" strokeWidth={1.75} />}
           error={errors.email?.message}
           {...register('email')}

@@ -155,7 +155,7 @@ export function ProvisionAccountModal({
           type="email"
           required
           autoComplete="off"
-          placeholder="e.g. officer@spid.gov.lk"
+          placeholder="e.g. name@example.com"
           icon={<IdCard className="h-4 w-4" strokeWidth={1.75} />}
           error={errors.email?.message}
           {...register('email')}
@@ -245,9 +245,8 @@ export function ProvisionAccountModal({
 
         <Field
           id="prov-password"
-          label="Initial Password (min. 10 characters)"
+          label="Initial Password (optional)"
           type={showPassword ? 'text' : 'password'}
-          required
           autoComplete="new-password"
           placeholder="Set secure password"
           icon={<KeyRound className="h-4 w-4" strokeWidth={1.75} />}
@@ -290,7 +289,6 @@ export function ProvisionAccountModal({
           id="prov-confirm"
           label="Confirm Password"
           type={showPassword ? 'text' : 'password'}
-          required
           autoComplete="new-password"
           placeholder="Repeat the password"
           icon={<KeyRound className="h-4 w-4" strokeWidth={1.75} />}
@@ -299,9 +297,9 @@ export function ProvisionAccountModal({
         />
 
         <p className="rounded-xl border border-portal-line bg-portal-input px-3.5 py-2.5 text-[10.5px] leading-relaxed text-neutral-500">
-          Passwords need 10+ characters with uppercase, lowercase, a number and a symbol. Share
-          the initial password through an official channel and ask the officer to change it after
-          the first sign-in.
+          Leave the password blank to email the official an invitation link instead — no password is
+          ever shown in the portal. If you set one, it needs 10+ characters with uppercase,
+          lowercase, a number and a symbol.
         </p>
       </form>
     </Modal>

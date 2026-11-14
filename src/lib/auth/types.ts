@@ -12,5 +12,7 @@ export type SessionUser = {
   avatarPath?: string | null;
   /** Public URL for avatarPath, already validated; null when absent. */
   avatarUrl?: string | null;
+  /** ISO timestamp of the last profile update (Asia/Colombo display is a client concern). */
+  updatedAt?: string | null;
   auth: 'supabase' | 'demo';
 };

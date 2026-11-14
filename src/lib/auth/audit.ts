@@ -17,7 +17,13 @@ export async function requestMeta(): Promise<{ ip: string | null; userAgent: str
 
 export async function recordAuthEvent(
   event: AuditEvent,
-  entry: { userId?: string | null; email: string; ip?: string | null; userAgent?: string | null },
+  entry: {
+    userId?: string | null;
+    email: string;
+    ip?: string | null;
+    userAgent?: string | null;
+    details?: string | null;
+  },
 ): Promise<void> {
   try {
     if (isDemoMode()) {
@@ -33,6 +39,7 @@ export async function recordAuthEvent(
       event,
       ip: entry.ip ?? null,
       user_agent: entry.userAgent ?? null,
+      details: entry.details ?? null,
     });
   } catch {
     // Audit failures must never break authentication.

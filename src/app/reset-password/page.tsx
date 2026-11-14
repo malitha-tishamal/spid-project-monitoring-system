@@ -33,7 +33,7 @@ export default async function ResetPasswordPage() {
         <Notice
           icon={<ShieldAlert className="h-5 w-5" strokeWidth={1.75} />}
           title="Reset link invalid or expired"
-          body="This password reset session is no longer active. Request a fresh link to your official @spid.gov.lk inbox."
+          body="This password reset session is no longer active. Request a fresh link to your email inbox."
           primaryHref="/forgot-password"
           primaryLabel="Request New Link"
         />
