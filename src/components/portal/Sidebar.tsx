@@ -91,7 +91,20 @@ type SidebarProps = {
 
 export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps) {
   const pathname = usePathname();
-  const groups = isAdminRole(user.role) ? ADMIN_NAV : OFFICER_NAV;
+  const basePath = isAdminRole(user.role) ? '/admin' : '/officer';
+
+  const districtGroup: NavGroup = {
+    heading: 'District Command Hubs',
+    items: [
+      { label: 'Galle District', href: `${basePath}/overview/districts/galle`, icon: MapPin },
+      { label: 'Matara District', href: `${basePath}/overview/districts/matara`, icon: MapPin },
+      { label: 'Hambantota District', href: `${basePath}/overview/districts/hambantota`, icon: MapPin },
+    ],
+  };
+
+  const baseGroups = isAdminRole(user.role) ? ADMIN_NAV : OFFICER_NAV;
+  // Insert District Command Hubs as second group
+  const groups = [baseGroups[0], districtGroup, ...baseGroups.slice(1)];
   const roleLine =
     user.role === 'provincial_director' || !user.district
       ? ROLE_LABEL[user.role]

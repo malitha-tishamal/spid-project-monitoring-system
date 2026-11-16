@@ -9,6 +9,7 @@ import { messages } from '@/lib/messages';
 import { recordAuthEvent } from '@/lib/auth/audit';
 import { districtScope, normalizeStatus, type ProjectStatus } from './types';
 import type { SessionUser } from '@/lib/auth/types';
+import { getHubProjectById, recordProjectDataEntry } from '@/lib/data/district-hub-store';
 
 const PHOTO_BUCKET = 'project-media';
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -97,6 +98,22 @@ export async function submitProgressUpdate(input: {
 }): Promise<{ error?: string; ok?: true; updateId?: string; state?: 'pending' | 'approved' }> {
   const user = await actor();
   if (!user) return { error: messages.sessionExpired };
+
+  // Check if project exists in hub store
+  const hubP = getHubProjectById(input.projectId);
+  if (hubP) {
+    const res = recordProjectDataEntry({
+      projectId: input.projectId,
+      physicalProgress: Number(input.physicalNew) || 0,
+      financialProgress: Number(input.financialNew) || 0,
+      status: input.status,
+      remarks: input.remarks || input.reason || '',
+      submittedBy: user.id,
+      submittedByName: user.fullName || user.role,
+      role: user.role,
+    });
+    return { ok: true, updateId: res?.log.id, state: 'approved' };
+  }
 
   const admin = createAdminClient();
   if (!admin) return { error: messages.actionFailed };

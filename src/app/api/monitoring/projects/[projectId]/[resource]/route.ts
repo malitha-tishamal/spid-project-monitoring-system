@@ -4,6 +4,7 @@ import {
   countPhotos, listDocuments, listMilestones, listPhotos,
   listProgressUpdates,
 } from '@/lib/monitoring/queries';
+import { getProjectProgressLogs } from '@/lib/data/district-hub-store';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
@@ -20,8 +21,27 @@ export async function GET(_request: Request, { params }: Ctx) {
       const [photos, count] = await Promise.all([listPhotos(projectId), countPhotos(projectId)]);
       return NextResponse.json({ photos, count });
     }
-    case 'updates':
-      return NextResponse.json({ updates: await listProgressUpdates(projectId) });
+    case 'updates': {
+      const updates = await listProgressUpdates(projectId);
+      if (updates.length > 0) return NextResponse.json({ updates });
+      const logs = getProjectProgressLogs(projectId);
+      const converted = logs.map((l) => ({
+        id: l.id,
+        projectId: l.projectId,
+        physicalOld: 0,
+        physicalNew: l.physicalProgress,
+        financialOld: 0,
+        financialNew: l.financialProgress,
+        status: l.status,
+        remarks: l.remarks,
+        submittedByName: l.submittedByName,
+        state: 'approved' as const,
+        reviewComment: null,
+        reviewedAt: l.createdAt,
+        createdAt: l.createdAt,
+      }));
+      return NextResponse.json({ updates: converted });
+    }
     case 'milestones':
       return NextResponse.json({ milestones: await listMilestones(projectId) });
     case 'documents':

@@ -1,0 +1,1071 @@
+import fs from 'fs';
+import path from 'path';
+
+export type DistrictCard = {
+  id: string; // 'galle' | 'matara' | 'hambantota'
+  slug: string;
+  deoCode: string;
+  title: string;
+  leadEngineer: string;
+  createdBy: string;
+  activeSchemesCount: number;
+  activeSchemesText: string;
+  bannerCaption: string;
+  coverImageUrl: string;
+  capitalAllocation: string;
+  physicalFinancial: string;
+  physicalPct: number;
+  financialPct: number;
+  milestoneCompletion: number;
+  milestoneText: string;
+  alert: {
+    text: string;
+    type: 'delayed' | 'flagged' | 'on_track';
+  };
+  keyActiveSchemes: string[];
+  buttonText: string;
+  buttonTone: 'navy' | 'teal';
+  updatedAt: string;
+};
+
+export type YearCard = {
+  id: string;
+  districtSlug: string; // 'galle' | 'matara' | 'hambantota'
+  year: number;
+  title: string;
+  description: string;
+  coverImageUrl: string;
+  schemesCount: number;
+  activeCount: number;
+  allocatedBudget: string;
+  utilisedBudget: string;
+  physicalProgress: number;
+  financialProgress: number;
+  status: 'active' | 'completed' | 'planning' | 'delayed';
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type HubProject = {
+  id: string;
+  code: string;
+  name: string;
+  districtSlug: string;
+  districtName: string;
+  year: number;
+  contractor: string;
+  engineer: string;
+  projectType: string;
+  budgetAllocated: number;
+  budgetUtilised: number;
+  physicalProgress: number;
+  financialProgress: number;
+  status: 'on_track' | 'monitoring' | 'near_completion' | 'delayed' | 'on_hold' | 'completed';
+  startDate: string;
+  endDate: string;
+  coverPhotoUrl?: string;
+  keyMilestone?: string;
+  remarks?: string;
+  lastUpdatedBy?: string;
+  updatedAt: string;
+  createdAt: string;
+};
+
+export type HubProgressLog = {
+  id: string;
+  projectId: string;
+  physicalProgress: number;
+  financialProgress: number;
+  status: string;
+  remarks: string;
+  submittedBy: string;
+  submittedByName: string;
+  role: string;
+  createdAt: string;
+};
+
+type StoreData = {
+  districtCards: DistrictCard[];
+  yearCards: YearCard[];
+  projects: HubProject[];
+  progressLogs: HubProgressLog[];
+};
+
+const DATA_FILE = path.join(process.cwd(), 'data', 'district-hub-data.json');
+
+const INITIAL_DISTRICT_CARDS: DistrictCard[] = [
+  {
+    id: 'galle',
+    slug: 'galle',
+    deoCode: 'DEO-GALLE-01',
+    title: 'Galle District Office',
+    leadEngineer: 'Eng. M.D. Senaratne (DE)',
+    createdBy: 'PD',
+    activeSchemesCount: 48,
+    activeSchemesText: '48 Schemes Active',
+    bannerCaption: 'Gin Ganga Basin & Coastal Drainage Division',
+    coverImageUrl: '/districts/galle-thumb.webp',
+    capitalAllocation: 'Rs. 620.5M',
+    physicalFinancial: '64.2% / 58.0%',
+    physicalPct: 64.2,
+    financialPct: 58.0,
+    milestoneCompletion: 64.2,
+    milestoneText: '64.2% Actual',
+    alert: {
+      text: '2 Schemes Delayed (Import Gates & Desilting)',
+      type: 'delayed',
+    },
+    keyActiveSchemes: [
+      'Baddegama Anicut Rehabilitation (Rs. 142M)',
+      'Gin Ganga Flood Protection Bund Scheme II',
+    ],
+    buttonText: 'Enter Galle Project Register',
+    buttonTone: 'navy',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'matara',
+    slug: 'matara',
+    deoCode: 'DEO-MTR-02',
+    title: 'Matara District Office',
+    leadEngineer: 'Eng. S.K. Wanigasooriya (DE)',
+    createdBy: 'PD',
+    activeSchemesCount: 52,
+    activeSchemesText: '52 Schemes Active',
+    bannerCaption: 'Nilwala Ganga Lower Basin & Salt Exclusion...',
+    coverImageUrl: '/districts/matara-thumb.webp',
+    capitalAllocation: 'Rs. 715.0M',
+    physicalFinancial: '71.5% / 69.2%',
+    physicalPct: 71.5,
+    financialPct: 69.2,
+    milestoneCompletion: 71.5,
+    milestoneText: '71.5% Actual (On Target)',
+    alert: {
+      text: '1 Scheme Flagged | 1 Pending IPC Review',
+      type: 'flagged',
+    },
+    keyActiveSchemes: [
+      'Nilwala Ganga Left Bank Scheme (Rs. 280M)',
+      'Akuressa Salt Water Exclusion Barrage Works',
+    ],
+    buttonText: 'Enter Matara Project Register',
+    buttonTone: 'teal',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'hambantota',
+    slug: 'hambantota',
+    deoCode: 'DEO-HBT-03',
+    title: 'Hambantota District Office',
+    leadEngineer: 'Eng. C.A. Samaradiwakara (DE)',
+    createdBy: 'PD',
+    activeSchemesCount: 42,
+    activeSchemesText: '42 Schemes Active',
+    bannerCaption: 'Walawe & Kirindi Oya Agricultural Comman...',
+    coverImageUrl: '/districts/hambantota-thumb.webp',
+    capitalAllocation: 'Rs. 504.5M',
+    physicalFinancial: '52.8% / 46.5%',
+    physicalPct: 52.8,
+    financialPct: 46.5,
+    milestoneCompletion: 52.8,
+    milestoneText: '52.8% Actual (Target 68%)',
+    alert: {
+      text: '3 Schemes Delayed (Weather & Material Stoppage)',
+      type: 'delayed',
+    },
+    keyActiveSchemes: [
+      'Kirindi Oya Feeder Canal De-silting (Rs. 89M)',
+      'Walawe Downstream Spillway Rehabilitation',
+    ],
+    buttonText: 'Enter Hambantota Project Register',
+    buttonTone: 'navy',
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+const INITIAL_YEAR_CARDS: YearCard[] = [
+  // Galle years
+  {
+    id: 'yr-galle-2024',
+    districtSlug: 'galle',
+    year: 2024,
+    title: '2024 Annual Development Programme',
+    description: 'Capital Works, Drainage Infrastructure & Irrigation Rehabilitation Programme - 2024',
+    coverImageUrl: '/districts/galle-thumb.webp',
+    schemesCount: 18,
+    activeCount: 18,
+    allocatedBudget: 'Rs. 185.5M',
+    utilisedBudget: 'Rs. 172.0M',
+    physicalProgress: 92.5,
+    financialProgress: 92.7,
+    status: 'completed',
+    createdBy: 'PD',
+    createdAt: '2024-01-10T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'yr-galle-2025',
+    districtSlug: 'galle',
+    year: 2025,
+    title: '2025 Annual Development Programme',
+    description: 'Gin Ganga Flood Protection Bund Scheme & Coastal Drainage Division Works - 2025',
+    coverImageUrl: '/districts/galle-thumb.webp',
+    schemesCount: 20,
+    activeCount: 16,
+    allocatedBudget: 'Rs. 245.0M',
+    utilisedBudget: 'Rs. 157.3M',
+    physicalProgress: 64.2,
+    financialProgress: 58.0,
+    status: 'active',
+    createdBy: 'PD',
+    createdAt: '2025-01-15T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'yr-galle-2026',
+    districtSlug: 'galle',
+    year: 2026,
+    title: '2026 Annual Development Programme',
+    description: 'Priority Irrigation Schemes, Anicut Upgrades & Salinity Barrier Rehabilitation - 2026',
+    coverImageUrl: '/districts/galle-thumb.webp',
+    schemesCount: 10,
+    activeCount: 10,
+    allocatedBudget: 'Rs. 190.0M',
+    utilisedBudget: 'Rs. 42.1M',
+    physicalProgress: 24.5,
+    financialProgress: 22.1,
+    status: 'active',
+    createdBy: 'PD',
+    createdAt: '2026-01-05T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+
+  // Matara years
+  {
+    id: 'yr-matara-2024',
+    districtSlug: 'matara',
+    year: 2024,
+    title: '2024 Annual Development Programme',
+    description: 'Nilwala Ganga Basin Flood Mitigation & Salt Water Exclusion Barrage Works - 2024',
+    coverImageUrl: '/districts/matara-thumb.webp',
+    schemesCount: 16,
+    activeCount: 16,
+    allocatedBudget: 'Rs. 210.0M',
+    utilisedBudget: 'Rs. 201.2M',
+    physicalProgress: 95.8,
+    financialProgress: 95.8,
+    status: 'completed',
+    createdBy: 'PD',
+    createdAt: '2024-01-10T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'yr-matara-2025',
+    districtSlug: 'matara',
+    year: 2025,
+    title: '2025 Annual Development Programme',
+    description: 'Nilwala Ganga Left Bank Scheme & Akuressa Salt Water Exclusion Works - 2025',
+    coverImageUrl: '/districts/matara-thumb.webp',
+    schemesCount: 22,
+    activeCount: 18,
+    allocatedBudget: 'Rs. 315.0M',
+    utilisedBudget: 'Rs. 218.0M',
+    physicalProgress: 71.5,
+    financialProgress: 69.2,
+    status: 'active',
+    createdBy: 'PD',
+    createdAt: '2025-01-15T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'yr-matara-2026',
+    districtSlug: 'matara',
+    year: 2026,
+    title: '2026 Annual Development Programme',
+    description: 'Secondary Canal Network Modernisation & Automated Sluice Infrastructure - 2026',
+    coverImageUrl: '/districts/matara-thumb.webp',
+    schemesCount: 14,
+    activeCount: 14,
+    allocatedBudget: 'Rs. 190.0M',
+    utilisedBudget: 'Rs. 35.5M',
+    physicalProgress: 18.2,
+    financialProgress: 18.6,
+    status: 'active',
+    createdBy: 'PD',
+    createdAt: '2026-01-05T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+
+  // Hambantota years
+  {
+    id: 'yr-hbt-2024',
+    districtSlug: 'hambantota',
+    year: 2024,
+    title: '2024 Annual Development Programme',
+    description: 'Walawe & Kirindi Oya Agricultural Command Area Rehabilitation - 2024',
+    coverImageUrl: '/districts/hambantota-thumb.webp',
+    schemesCount: 15,
+    activeCount: 15,
+    allocatedBudget: 'Rs. 165.0M',
+    utilisedBudget: 'Rs. 148.5M',
+    physicalProgress: 90.0,
+    financialProgress: 90.0,
+    status: 'completed',
+    createdBy: 'PD',
+    createdAt: '2024-01-10T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'yr-hbt-2025',
+    districtSlug: 'hambantota',
+    year: 2025,
+    title: '2025 Annual Development Programme',
+    description: 'Kirindi Oya Feeder Canal De-silting & Downstream Spillway Works - 2025',
+    coverImageUrl: '/districts/hambantota-thumb.webp',
+    schemesCount: 18,
+    activeCount: 14,
+    allocatedBudget: 'Rs. 210.0M',
+    utilisedBudget: 'Rs. 97.6M',
+    physicalProgress: 52.8,
+    financialProgress: 46.5,
+    status: 'delayed',
+    createdBy: 'PD',
+    createdAt: '2025-01-15T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'yr-hbt-2026',
+    districtSlug: 'hambantota',
+    year: 2026,
+    title: '2026 Annual Development Programme',
+    description: 'Drought Resilience, Tank Cascade Renovation & Lift Irrigation Expansion - 2026',
+    coverImageUrl: '/districts/hambantota-thumb.webp',
+    schemesCount: 9,
+    activeCount: 9,
+    allocatedBudget: 'Rs. 129.5M',
+    utilisedBudget: 'Rs. 22.1M',
+    physicalProgress: 17.5,
+    financialProgress: 17.0,
+    status: 'active',
+    createdBy: 'PD',
+    createdAt: '2026-01-05T00:00:00.000Z',
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+const INITIAL_PROJECTS: HubProject[] = [
+  // Galle 2025
+  {
+    id: 'prj-gal-25-001',
+    code: 'GAL/25-001',
+    name: 'Baddegama Anicut Rehabilitation & Sluice Modernisation',
+    districtSlug: 'galle',
+    districtName: 'Galle',
+    year: 2025,
+    contractor: 'Ceylon Infra Works Ltd',
+    engineer: 'Eng. M.D. Senaratne (DE)',
+    projectType: 'Flood Control',
+    budgetAllocated: 142000000,
+    budgetUtilised: 91164000,
+    physicalProgress: 64.2,
+    financialProgress: 64.2,
+    status: 'on_track',
+    startDate: '2025-02-01',
+    endDate: '2025-11-30',
+    coverPhotoUrl: '/districts/galle-thumb.webp',
+    keyMilestone: 'Crest gate mechanical overhaul and downstream apron repair',
+    remarks: 'Concrete lining for left canal bank completed up to Ch. 2+450',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2025-01-20T00:00:00.000Z',
+  },
+  {
+    id: 'prj-gal-25-002',
+    code: 'GAL/25-002',
+    name: 'Gin Ganga Flood Protection Bund Scheme II',
+    districtSlug: 'galle',
+    districtName: 'Galle',
+    year: 2025,
+    contractor: 'Southern Civil Engineers',
+    engineer: 'Eng. K. Silva (TO)',
+    projectType: 'Drainage',
+    budgetAllocated: 103000000,
+    budgetUtilised: 66126000,
+    physicalProgress: 64.2,
+    financialProgress: 64.2,
+    status: 'monitoring',
+    startDate: '2025-03-01',
+    endDate: '2025-12-15',
+    coverPhotoUrl: '/districts/galle-thumb.webp',
+    keyMilestone: 'Earthen dyke compaction and revetment pitching',
+    remarks: 'Riprap stone armoring completed on riverside slope',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2025-01-22T00:00:00.000Z',
+  },
+  // Galle 2024
+  {
+    id: 'prj-gal-24-001',
+    code: 'GAL/24-001',
+    name: 'Nagoda Canal Lining & Desilting Project',
+    districtSlug: 'galle',
+    districtName: 'Galle',
+    year: 2024,
+    contractor: 'Solaris Construction',
+    engineer: 'Eng. K. Silva (TO)',
+    projectType: 'Canal',
+    budgetAllocated: 95000000,
+    budgetUtilised: 92150000,
+    physicalProgress: 97.0,
+    financialProgress: 97.0,
+    status: 'near_completion',
+    startDate: '2024-01-15',
+    endDate: '2024-10-30',
+    coverPhotoUrl: '/districts/galle-thumb.webp',
+    keyMilestone: 'Final commissioning and canal filling trial',
+    remarks: 'Completed smoothly with handed over test certificate',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2024-01-10T00:00:00.000Z',
+  },
+  // Galle 2026
+  {
+    id: 'prj-gal-26-001',
+    code: 'GAL/26-001',
+    name: 'Madu Ganga Estuary Salt Barrier Upgrade',
+    districtSlug: 'galle',
+    districtName: 'Galle',
+    year: 2026,
+    contractor: 'Ruhunu Builders',
+    engineer: 'Eng. M.D. Senaratne (DE)',
+    projectType: 'Irrigation',
+    budgetAllocated: 110000000,
+    budgetUtilised: 26400000,
+    physicalProgress: 24.0,
+    financialProgress: 24.0,
+    status: 'on_track',
+    startDate: '2026-01-10',
+    endDate: '2026-12-31',
+    coverPhotoUrl: '/districts/galle-thumb.webp',
+    keyMilestone: 'Sheet pile driving and cofferdam dewatering',
+    remarks: 'Site mobilization completed, materials delivered',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2026-01-05T00:00:00.000Z',
+  },
+
+  // Matara 2025
+  {
+    id: 'prj-mat-25-001',
+    code: 'MAT/25-001',
+    name: 'Nilwala Ganga Left Bank Scheme (Package A)',
+    districtSlug: 'matara',
+    districtName: 'Matara',
+    year: 2025,
+    contractor: 'Ruhunu Builders Pvt Ltd',
+    engineer: 'Eng. S.K. Wanigasooriya (DE)',
+    projectType: 'Irrigation',
+    budgetAllocated: 280000000,
+    budgetUtilised: 200200000,
+    physicalProgress: 71.5,
+    financialProgress: 71.5,
+    status: 'on_track',
+    startDate: '2025-01-20',
+    endDate: '2025-10-31',
+    coverPhotoUrl: '/districts/matara-thumb.webp',
+    keyMilestone: 'Main pump station dry testing and canal feeder lining',
+    remarks: 'Pumping main pressure test successful at 6.5 bar',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2025-01-15T00:00:00.000Z',
+  },
+  {
+    id: 'prj-mat-25-002',
+    code: 'MAT/25-002',
+    name: 'Akuressa Salt Water Exclusion Barrage Works',
+    districtSlug: 'matara',
+    districtName: 'Matara',
+    year: 2025,
+    contractor: 'AquaTech Engineers',
+    engineer: 'Eng. N. Fernando (TO)',
+    projectType: 'Flood Control',
+    budgetAllocated: 35000000,
+    budgetUtilised: 17800000,
+    physicalProgress: 71.5,
+    financialProgress: 50.8,
+    status: 'monitoring',
+    startDate: '2025-02-15',
+    endDate: '2025-11-15',
+    coverPhotoUrl: '/districts/matara-thumb.webp',
+    keyMilestone: 'Tidal flap gate calibration and electronic actuator setup',
+    remarks: 'Awaiting IPC review for interim claim 03',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2025-01-18T00:00:00.000Z',
+  },
+  // Matara 2024
+  {
+    id: 'prj-mat-24-001',
+    code: 'MAT/24-001',
+    name: 'Lower Nilwala Pumping House Overhaul',
+    districtSlug: 'matara',
+    districtName: 'Matara',
+    year: 2024,
+    contractor: 'Ceylon Infra Works Ltd',
+    engineer: 'Eng. N. Fernando (TO)',
+    projectType: 'Drainage',
+    budgetAllocated: 110000000,
+    budgetUtilised: 108900000,
+    physicalProgress: 99.0,
+    financialProgress: 99.0,
+    status: 'near_completion',
+    startDate: '2024-02-01',
+    endDate: '2024-11-20',
+    coverPhotoUrl: '/districts/matara-thumb.webp',
+    keyMilestone: 'Handover inspection and warranty period certification',
+    remarks: 'Operation handover completed to DEO Matara',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2024-01-10T00:00:00.000Z',
+  },
+
+  // Hambantota 2025
+  {
+    id: 'prj-hbt-25-001',
+    code: 'HBT/25-001',
+    name: 'Kirindi Oya Feeder Canal De-silting & Retaining Walls',
+    districtSlug: 'hambantota',
+    districtName: 'Hambantota',
+    year: 2025,
+    contractor: 'Southern Civil Engineers',
+    engineer: 'Eng. C.A. Samaradiwakara (DE)',
+    projectType: 'Canal',
+    budgetAllocated: 89000000,
+    budgetUtilised: 46992000,
+    physicalProgress: 52.8,
+    financialProgress: 52.8,
+    status: 'delayed',
+    startDate: '2025-02-01',
+    endDate: '2025-12-31',
+    coverPhotoUrl: '/districts/hambantota-thumb.webp',
+    keyMilestone: 'Canal bed de-silting and stone masonry retaining wall',
+    remarks: 'Work delayed due to unseasonal rainfall and gravel supply shortage',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2025-01-20T00:00:00.000Z',
+  },
+  {
+    id: 'prj-hbt-25-002',
+    code: 'HBT/25-002',
+    name: 'Walawe Downstream Spillway Rehabilitation',
+    districtSlug: 'hambantota',
+    districtName: 'Hambantota',
+    year: 2025,
+    contractor: 'Solaris Construction',
+    engineer: 'Eng. C.A. Samaradiwakara (DE)',
+    projectType: 'Irrigation',
+    budgetAllocated: 121000000,
+    budgetUtilised: 50608000,
+    physicalProgress: 52.8,
+    financialProgress: 41.8,
+    status: 'delayed',
+    startDate: '2025-03-01',
+    endDate: '2025-11-30',
+    coverPhotoUrl: '/districts/hambantota-thumb.webp',
+    keyMilestone: 'Chute concrete resurfacing and energy dissipator repair',
+    remarks: 'Imported epoxy mortar delayed at Colombo port customs clearance',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2025-01-25T00:00:00.000Z',
+  },
+  // Hambantota 2024
+  {
+    id: 'prj-hbt-24-001',
+    code: 'HBT/24-001',
+    name: 'Ridiyagama Tank Spill & Sluice Strengthening',
+    districtSlug: 'hambantota',
+    districtName: 'Hambantota',
+    year: 2024,
+    contractor: 'Ruhunu Builders Pvt Ltd',
+    engineer: 'Eng. C.A. Samaradiwakara (DE)',
+    projectType: 'Irrigation',
+    budgetAllocated: 95000000,
+    budgetUtilised: 87400000,
+    physicalProgress: 92.0,
+    financialProgress: 92.0,
+    status: 'completed',
+    startDate: '2024-01-15',
+    endDate: '2024-09-30',
+    coverPhotoUrl: '/districts/hambantota-thumb.webp',
+    keyMilestone: 'Spillway crest protection and riprap apron completed',
+    remarks: 'Certified by Irrigation Department Engineering panel',
+    updatedAt: new Date().toISOString(),
+    createdAt: '2024-01-10T00:00:00.000Z',
+  },
+];
+
+function readStore(): StoreData {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const content = fs.readFileSync(DATA_FILE, 'utf-8');
+      const parsed = JSON.parse(content) as Partial<StoreData>;
+      return {
+        districtCards: parsed.districtCards && parsed.districtCards.length > 0 ? parsed.districtCards : INITIAL_DISTRICT_CARDS,
+        yearCards: parsed.yearCards && parsed.yearCards.length > 0 ? parsed.yearCards : INITIAL_YEAR_CARDS,
+        projects: parsed.projects && parsed.projects.length > 0 ? parsed.projects : INITIAL_PROJECTS,
+        progressLogs: parsed.progressLogs ?? [],
+      };
+    }
+  } catch (err) {
+    console.error('Failed to read district hub store:', err);
+  }
+
+  // Initialize and write defaults
+  const initialData: StoreData = {
+    districtCards: INITIAL_DISTRICT_CARDS,
+    yearCards: INITIAL_YEAR_CARDS,
+    projects: INITIAL_PROJECTS,
+    progressLogs: [],
+  };
+  writeStore(initialData);
+  return initialData;
+}
+
+function writeStore(data: StoreData): void {
+  try {
+    const dir = path.dirname(DATA_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Failed to write district hub store:', err);
+  }
+}
+
+// ---------------- District Cards operations ----------------
+export function getDistrictCards(): DistrictCard[] {
+  const store = readStore();
+
+  return store.districtCards.map((card) => {
+    const distProjects = store.projects.filter(
+      (p) => p.districtSlug.toLowerCase() === card.slug.toLowerCase()
+    );
+
+    if (distProjects.length === 0) {
+      return card;
+    }
+
+    const activeCount = distProjects.filter((p) => p.status !== 'completed').length;
+    const totalAlloc = distProjects.reduce((s, p) => s + (Number(p.budgetAllocated) || 0), 0);
+    const totalUtil = distProjects.reduce((s, p) => s + (Number(p.budgetUtilised) || 0), 0);
+    const avgPhys =
+      distProjects.reduce((s, p) => s + (Number(p.physicalProgress) || 0), 0) /
+      distProjects.length;
+    const avgFin = totalAlloc > 0 ? (totalUtil / totalAlloc) * 100 : 0;
+    const delayedSchemes = distProjects.filter((p) => p.status === 'delayed');
+
+    const topActive = [...distProjects]
+      .filter((p) => p.status !== 'completed')
+      .sort((a, b) => b.budgetAllocated - a.budgetAllocated)
+      .slice(0, 2);
+
+    const keyActiveSchemes =
+      topActive.length > 0
+        ? topActive.map(
+            (p) => `${p.name} (Rs. ${(p.budgetAllocated / 1e6).toFixed(0)}M)`
+          )
+        : card.keyActiveSchemes;
+
+    const capitalAllocation = `Rs. ${(totalAlloc / 1e6).toFixed(1)}M`;
+    const physicalPct = Math.round(avgPhys * 10) / 10;
+    const financialPct = Math.round(avgFin * 10) / 10;
+    const physicalFinancial = `${physicalPct}% / ${financialPct}%`;
+    const milestoneCompletion = physicalPct;
+    const milestoneText = `${physicalPct}% Actual${
+      physicalPct >= 70 ? ' (On Target)' : ''
+    }`;
+
+    let alert = card.alert;
+    if (delayedSchemes.length > 0) {
+      const summaryNames = delayedSchemes
+        .map((d) => d.name.split(' ')[0])
+        .slice(0, 2)
+        .join(' & ');
+      alert = {
+        text: `${delayedSchemes.length} Schemes Delayed (${summaryNames})`,
+        type: 'delayed',
+      };
+    } else if (distProjects.some((p) => p.status === 'monitoring')) {
+      alert = {
+        text: '1 Scheme Flagged | Pending Progress Review',
+        type: 'flagged',
+      };
+    }
+
+    return {
+      ...card,
+      activeSchemesCount: activeCount,
+      activeSchemesText: `${activeCount} Schemes Active`,
+      capitalAllocation,
+      physicalFinancial,
+      physicalPct,
+      financialPct,
+      milestoneCompletion,
+      milestoneText,
+      keyActiveSchemes,
+      alert,
+    };
+  });
+}
+
+export function getDistrictCardById(id: string): DistrictCard | null {
+  const cards = getDistrictCards();
+  return cards.find((c) => c.id === id || c.slug === id) ?? null;
+}
+
+export function updateDistrictCard(id: string, updates: Partial<DistrictCard>): DistrictCard | null {
+  const store = readStore();
+  const index = store.districtCards.findIndex((c) => c.id === id || c.slug === id);
+  if (index === -1) return null;
+
+  const existing = store.districtCards[index];
+  const updated: DistrictCard = {
+    ...existing,
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.districtCards[index] = updated;
+  writeStore(store);
+  return updated;
+}
+
+// ---------------- Year Cards operations ----------------
+export function getYearCards(districtSlug?: string): YearCard[] {
+  const store = readStore();
+  let list = store.yearCards;
+  if (districtSlug) {
+    list = list.filter((y) => y.districtSlug.toLowerCase() === districtSlug.toLowerCase());
+  }
+  return list.sort((a, b) => b.year - a.year);
+}
+
+export function getYearCardById(id: string): YearCard | null {
+  const store = readStore();
+  return store.yearCards.find((y) => y.id === id) ?? null;
+}
+
+export function addYearCard(input: {
+  districtSlug: string;
+  year: number;
+  title?: string;
+  description?: string;
+  coverImageUrl?: string;
+  allocatedBudget?: string;
+  schemesCount?: number;
+  createdBy?: string;
+}): YearCard {
+  const store = readStore();
+  const year = input.year;
+  const districtSlug = input.districtSlug.toLowerCase();
+
+  // District name capitalized
+  const districtName = districtSlug.charAt(0).toUpperCase() + districtSlug.slice(1);
+
+  // Auto-generate default title and text if not provided
+  const title = input.title?.trim() || `${year} Annual Development Programme`;
+  const description =
+    input.description?.trim() ||
+    `Capital Works, Drainage Infrastructure & Irrigation Rehabilitation Programme - ${year} (${districtName} District)`;
+
+  const defaultThumb =
+    districtSlug === 'galle'
+      ? '/districts/galle-thumb.webp'
+      : districtSlug === 'matara'
+      ? '/districts/matara-thumb.webp'
+      : '/districts/hambantota-thumb.webp';
+
+  const newCard: YearCard = {
+    id: `yr-${districtSlug}-${year}-${Date.now().toString(36)}`,
+    districtSlug,
+    year,
+    title,
+    description,
+    coverImageUrl: input.coverImageUrl?.trim() || defaultThumb,
+    schemesCount: input.schemesCount ?? 12,
+    activeCount: input.schemesCount ?? 12,
+    allocatedBudget: input.allocatedBudget?.trim() || `Rs. ${Math.floor(150 + Math.random() * 100)}.0M`,
+    utilisedBudget: 'Rs. 0.0M',
+    physicalProgress: 0,
+    financialProgress: 0,
+    status: year >= new Date().getFullYear() ? 'active' : 'completed',
+    createdBy: input.createdBy || 'PD',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.yearCards.push(newCard);
+  writeStore(store);
+  return newCard;
+}
+
+export function updateYearCard(id: string, updates: Partial<YearCard>): YearCard | null {
+  const store = readStore();
+  const index = store.yearCards.findIndex((y) => y.id === id);
+  if (index === -1) return null;
+
+  const existing = store.yearCards[index];
+  const updated: YearCard = {
+    ...existing,
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.yearCards[index] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function deleteYearCard(id: string): boolean {
+  const store = readStore();
+  const initialLength = store.yearCards.length;
+  store.yearCards = store.yearCards.filter((y) => y.id !== id);
+  if (store.yearCards.length !== initialLength) {
+    writeStore(store);
+    return true;
+  }
+  return false;
+}
+
+// ---------------- Project operations ----------------
+export function getHubProjects(opts?: {
+  districtSlug?: string;
+  year?: number;
+  status?: string;
+  query?: string;
+}): HubProject[] {
+  const store = readStore();
+  let list = store.projects;
+
+  if (opts?.districtSlug) {
+    list = list.filter((p) => p.districtSlug.toLowerCase() === opts.districtSlug!.toLowerCase());
+  }
+  if (opts?.year) {
+    list = list.filter((p) => p.year === opts.year);
+  }
+  if (opts?.status && opts.status !== 'all') {
+    list = list.filter((p) => p.status === opts.status);
+  }
+  if (opts?.query) {
+    const q = opts.query.toLowerCase().trim();
+    list = list.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.code.toLowerCase().includes(q) ||
+        p.contractor.toLowerCase().includes(q) ||
+        p.engineer.toLowerCase().includes(q),
+    );
+  }
+
+  return list.sort((a, b) => b.budgetAllocated - a.budgetAllocated);
+}
+
+export function getHubProjectById(id: string): HubProject | null {
+  const store = readStore();
+  return store.projects.find((p) => p.id === id || p.code === id) ?? null;
+}
+
+export function addHubProject(input: {
+  code: string;
+  name: string;
+  districtSlug: string;
+  year: number;
+  contractor: string;
+  engineer: string;
+  projectType: string;
+  budgetAllocated: number;
+  startDate?: string;
+  endDate?: string;
+  status?: HubProject['status'];
+  createdBy?: string;
+}): HubProject {
+  const store = readStore();
+  const districtName =
+    input.districtSlug.charAt(0).toUpperCase() + input.districtSlug.slice(1);
+
+  const defaultThumb =
+    input.districtSlug === 'galle'
+      ? '/districts/galle-thumb.webp'
+      : input.districtSlug === 'matara'
+      ? '/districts/matara-thumb.webp'
+      : '/districts/hambantota-thumb.webp';
+
+  const newProject: HubProject = {
+    id: `prj-${input.districtSlug}-${input.year}-${Date.now().toString(36)}`,
+    code: input.code.trim().toUpperCase(),
+    name: input.name.trim(),
+    districtSlug: input.districtSlug.toLowerCase(),
+    districtName,
+    year: input.year,
+    contractor: input.contractor.trim(),
+    engineer: input.engineer.trim(),
+    projectType: input.projectType.trim() || 'Irrigation',
+    budgetAllocated: Number(input.budgetAllocated) || 0,
+    budgetUtilised: 0,
+    physicalProgress: 0,
+    financialProgress: 0,
+    status: input.status || 'monitoring',
+    startDate: input.startDate || `${input.year}-01-01`,
+    endDate: input.endDate || `${input.year}-12-31`,
+    coverPhotoUrl: defaultThumb,
+    remarks: 'Registered via SPID Monitoring System',
+    updatedAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+    lastUpdatedBy: input.createdBy || 'Administrator',
+  };
+
+  store.projects.push(newProject);
+
+  // Update scheme count in matching YearCard
+  const yearCard = store.yearCards.find(
+    (y) => y.districtSlug.toLowerCase() === input.districtSlug.toLowerCase() && y.year === input.year,
+  );
+  if (yearCard) {
+    yearCard.schemesCount = store.projects.filter(
+      (p) => p.districtSlug.toLowerCase() === input.districtSlug.toLowerCase() && p.year === input.year,
+    ).length;
+    yearCard.activeCount = store.projects.filter(
+      (p) =>
+        p.districtSlug.toLowerCase() === input.districtSlug.toLowerCase() &&
+        p.year === input.year &&
+        p.status !== 'completed',
+    ).length;
+    yearCard.updatedAt = new Date().toISOString();
+  }
+
+  writeStore(store);
+  return newProject;
+}
+
+export function updateHubProject(id: string, updates: Partial<HubProject>): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === id || p.code === id);
+  if (index === -1) return null;
+
+  const existing = store.projects[index];
+  const updated: HubProject = {
+    ...existing,
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.projects[index] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function deleteHubProject(id: string): boolean {
+  const store = readStore();
+  const project = store.projects.find((p) => p.id === id || p.code === id);
+  if (!project) return false;
+
+  store.projects = store.projects.filter((p) => p.id !== id && p.code !== id);
+
+  // Update scheme count in matching YearCard
+  const yearCard = store.yearCards.find(
+    (y) => y.districtSlug.toLowerCase() === project.districtSlug.toLowerCase() && y.year === project.year,
+  );
+  if (yearCard) {
+    yearCard.schemesCount = store.projects.filter(
+      (p) => p.districtSlug.toLowerCase() === project.districtSlug.toLowerCase() && p.year === project.year,
+    ).length;
+    yearCard.updatedAt = new Date().toISOString();
+  }
+
+  writeStore(store);
+  return true;
+}
+
+// ---------------- Data Entry operation (TO / Admin / PD) ----------------
+export function recordProjectDataEntry(input: {
+  projectId: string;
+  physicalProgress: number;
+  financialProgress?: number;
+  status?: string;
+  remarks: string;
+  submittedBy: string;
+  submittedByName: string;
+  role: string;
+}): { project: HubProject; log: HubProgressLog } | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === input.projectId || p.code === input.projectId);
+  if (index === -1) return null;
+
+  const project = store.projects[index];
+  const physical = Math.min(100, Math.max(0, input.physicalProgress));
+  const financial =
+    input.financialProgress !== undefined
+      ? Math.min(100, Math.max(0, input.financialProgress))
+      : project.financialProgress;
+
+  project.physicalProgress = physical;
+  project.financialProgress = financial;
+  project.budgetUtilised = Math.round(project.budgetAllocated * (financial / 100));
+  if (input.status) {
+    project.status = input.status as HubProject['status'];
+  }
+  if (input.remarks) {
+    project.remarks = input.remarks;
+  }
+  project.lastUpdatedBy = `${input.submittedByName} (${input.role})`;
+  project.updatedAt = new Date().toISOString();
+
+  const log: HubProgressLog = {
+    id: `log-${Date.now().toString(36)}`,
+    projectId: project.id,
+    physicalProgress: physical,
+    financialProgress: financial,
+    status: project.status,
+    remarks: input.remarks || 'Field progress update logged',
+    submittedBy: input.submittedBy,
+    submittedByName: input.submittedByName,
+    role: input.role,
+    createdAt: new Date().toISOString(),
+  };
+
+  store.progressLogs.unshift(log);
+
+  // Recalculate year card average progress
+  const yearProjects = store.projects.filter(
+    (p) => p.districtSlug.toLowerCase() === project.districtSlug.toLowerCase() && p.year === project.year,
+  );
+  const yearCard = store.yearCards.find(
+    (y) => y.districtSlug.toLowerCase() === project.districtSlug.toLowerCase() && y.year === project.year,
+  );
+  if (yearCard && yearProjects.length > 0) {
+    const avgPhys = yearProjects.reduce((s, p) => s + p.physicalProgress, 0) / yearProjects.length;
+    const avgFin = yearProjects.reduce((s, p) => s + p.financialProgress, 0) / yearProjects.length;
+    yearCard.physicalProgress = Math.round(avgPhys * 10) / 10;
+    yearCard.financialProgress = Math.round(avgFin * 10) / 10;
+    yearCard.updatedAt = new Date().toISOString();
+  }
+
+  // Recalculate district card stats
+  const distProjects = store.projects.filter(
+    (p) => p.districtSlug.toLowerCase() === project.districtSlug.toLowerCase(),
+  );
+  const distCard = store.districtCards.find(
+    (d) => d.slug.toLowerCase() === project.districtSlug.toLowerCase(),
+  );
+  if (distCard && distProjects.length > 0) {
+    const avgPhys = distProjects.reduce((s, p) => s + p.physicalProgress, 0) / distProjects.length;
+    const avgFin = distProjects.reduce((s, p) => s + p.financialProgress, 0) / distProjects.length;
+    distCard.physicalPct = Math.round(avgPhys * 10) / 10;
+    distCard.financialPct = Math.round(avgFin * 10) / 10;
+    distCard.physicalFinancial = `${distCard.physicalPct}% / ${distCard.financialPct}%`;
+    distCard.milestoneCompletion = distCard.physicalPct;
+    distCard.milestoneText = `${distCard.physicalPct}% Actual`;
+    distCard.updatedAt = new Date().toISOString();
+  }
+
+  writeStore(store);
+  return { project, log };
+}
+
+export function getProjectProgressLogs(projectId: string): HubProgressLog[] {
+  const store = readStore();
+  return store.progressLogs.filter((l) => l.projectId === projectId);
+}

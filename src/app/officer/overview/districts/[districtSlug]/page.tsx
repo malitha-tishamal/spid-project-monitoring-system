@@ -16,11 +16,5 @@ export default async function OfficerDistrictPage({ params }: { params: Promise<
   const district = await getDistrictBySlug(districtSlug);
   if (!district) notFound();
 
-  const scope = districtScope(user);
-  if (scope !== null) {
-    const allowed = (await listDistricts()).filter((d) => scope.includes(d.name)).map((d) => d.name);
-    if (!allowed.includes(district.name)) notFound();
-  }
-
   return <DistrictPageClient district={district} user={user} basePath="/officer" />;
 }

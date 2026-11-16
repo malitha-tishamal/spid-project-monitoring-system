@@ -1,9 +1,12 @@
 'use client';
 
-import { Bell, Clock, Menu, Moon, Sun } from 'lucide-react';
+import { Bell, Clock, MapPin, Menu, Moon, Sun } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { SessionUser } from '@/lib/auth/types';
+import { isAdminRole } from '@/lib/auth/roles';
+import { cn } from '@/lib/utils';
 
 type TopbarProps = {
   user: SessionUser;
@@ -62,6 +65,7 @@ function LiveClock() {
 
 export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
   const pathname = usePathname();
+  const basePath = isAdminRole(user.role) ? '/admin' : '/officer';
   const breadcrumb = BREADCRUMBS[pathname] ?? { category: 'Pages', title: pageTitle };
 
   const [dark, setDark] = useState<boolean>(false);
@@ -104,6 +108,43 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
             <span className="text-slate-400 font-bold">/</span>
             <span className="font-extrabold text-slate-950 dark:text-white">{breadcrumb.title}</span>
           </nav>
+        </div>
+
+        {/* Quick District Hubs navigation */}
+        <div className="hidden lg:flex items-center gap-1.5 rounded-full border border-portal-line bg-portal-canvas/80 p-1">
+          <Link
+            href={`${basePath}/overview/districts/galle`}
+            className={cn(
+              "px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors flex items-center gap-1",
+              pathname.includes('/districts/galle')
+                ? "bg-primary-600 text-white shadow-sm"
+                : "text-portal-subtext hover:bg-portal-input hover:text-portal-ink"
+            )}
+          >
+            <MapPin className="h-3 w-3" /> Galle
+          </Link>
+          <Link
+            href={`${basePath}/overview/districts/matara`}
+            className={cn(
+              "px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors flex items-center gap-1",
+              pathname.includes('/districts/matara')
+                ? "bg-primary-600 text-white shadow-sm"
+                : "text-portal-subtext hover:bg-portal-input hover:text-portal-ink"
+            )}
+          >
+            <MapPin className="h-3 w-3" /> Matara
+          </Link>
+          <Link
+            href={`${basePath}/overview/districts/hambantota`}
+            className={cn(
+              "px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors flex items-center gap-1",
+              pathname.includes('/districts/hambantota')
+                ? "bg-primary-600 text-white shadow-sm"
+                : "text-portal-subtext hover:bg-portal-input hover:text-portal-ink"
+            )}
+          >
+            <MapPin className="h-3 w-3" /> Hambantota
+          </Link>
         </div>
 
         {/* Right: Live clock pill, notifications, dark toggle */}

@@ -56,13 +56,13 @@ export function ProjectPageClient({ project, user, basePath }: {
   const [deletePhoto, setDeletePhoto] = useState<Photo | null>(null);
   const [reviewTarget, setReviewTarget] = useState<ProgressUpdate | null>(null);
 
-  const canUpload = project.districtId
-    ? user.role === 'provincial_director' ||
-      (user.role === 'admin' && project.districtName === user.district) ||
-      (user.role === 'technical_officer' && project.districtName === user.district)
-    : isAdminRole(user.role);
-  const canApprove = user.role === 'provincial_director' ||
-    (user.role === 'admin' && project.districtName === user.district);
+  const canUpload =
+    user.role === 'technical_officer' ||
+    user.role === 'provincial_director' ||
+    isAdminRole(user.role);
+  const canApprove =
+    user.role === 'provincial_director' ||
+    (user.role === 'admin' && (project.districtName === user.district || !user.district));
 
   const load = useCallback(async () => {
     setLoading(true);

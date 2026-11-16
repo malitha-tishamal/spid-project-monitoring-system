@@ -17,6 +17,7 @@ import { StatCard } from '@/components/ui/StatCard';
 import { BudgetChart } from '@/components/portal/BudgetChart';
 import { StatusDonut } from '@/components/portal/StatusDonut';
 import { Avatar } from '@/components/portal/Avatar';
+import { DistrictCommandCards } from '@/components/monitoring/DistrictCommandCards';
 import { updateDistrictCover } from '@/lib/monitoring/actions';
 import {
   STATUS_META, type OverviewSummary, type Project, type ProjectStatus,
@@ -160,6 +161,9 @@ export function OverviewDashboard({
             icon={<Database className="h-4 w-4" strokeWidth={1.8} />} accent="neutral" />
         </Link>
       </section>
+
+      {/* District Command Hubs (3 Cards matching user reference image, created by PD) */}
+      <DistrictCommandCards user={user} basePath={basePath} />
 
       {/* Charts */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">

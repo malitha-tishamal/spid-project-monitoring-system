@@ -16,8 +16,45 @@ import type {
   ProjectStatus,
 } from './types';
 import { ACTIVE_STATUSES, normalizeStatus, PROJECT_STATUSES } from './types';
+import { getHubProjectById, getHubProjects } from '@/lib/data/district-hub-store';
 
 const PHOTO_BUCKET = 'project-media';
+
+const FALLBACK_DISTRICTS: District[] = [
+  {
+    id: 'galle',
+    slug: 'galle',
+    name: 'Galle',
+    shortCode: 'GAL',
+    deoName: 'Eng. M.D. Senaratne (DE)',
+    deoPhone: '091-2234567',
+    coverImageUrl: '/districts/galle-thumb.webp',
+    coverImagePath: null,
+    sortOrder: 1,
+  },
+  {
+    id: 'matara',
+    slug: 'matara',
+    name: 'Matara',
+    shortCode: 'MAT',
+    deoName: 'Eng. S.K. Wanigasooriya (DE)',
+    deoPhone: '041-2223456',
+    coverImageUrl: '/districts/matara-thumb.webp',
+    coverImagePath: null,
+    sortOrder: 2,
+  },
+  {
+    id: 'hambantota',
+    slug: 'hambantota',
+    name: 'Hambantota',
+    shortCode: 'HBT',
+    deoName: 'Eng. C.A. Samaradiwakara (DE)',
+    deoPhone: '047-2221234',
+    coverImageUrl: '/districts/hambantota-thumb.webp',
+    coverImagePath: null,
+    sortOrder: 3,
+  },
+];
 
 export function mediaUrl(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -54,27 +91,31 @@ function fromDistrict(row: DistrictRow): District {
 
 export async function listDistricts(): Promise<District[]> {
   const admin = createAdminClient();
-  if (!admin) return [];
+  if (!admin) return FALLBACK_DISTRICTS;
   const { data, error } = await admin
     .from('districts')
     .select('id, slug, name, short_code, deo_name, deo_phone, cover_image_url, cover_image_path, sort_order')
     .is('deleted_at', null)
     .eq('active', true)
     .order('sort_order');
-  if (error || !data) return [];
+  if (error || !data || data.length === 0) return FALLBACK_DISTRICTS;
   return (data as DistrictRow[]).map(fromDistrict);
 }
 
 export async function getDistrictBySlug(slug: string): Promise<District | null> {
   const admin = createAdminClient();
-  if (!admin) return null;
+  if (!admin) {
+    return FALLBACK_DISTRICTS.find((d) => d.slug.toLowerCase() === slug.toLowerCase()) ?? null;
+  }
   const { data, error } = await admin
     .from('districts')
     .select('id, slug, name, short_code, deo_name, deo_phone, cover_image_url, cover_image_path, sort_order')
     .eq('slug', slug)
     .is('deleted_at', null)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error || !data) {
+    return FALLBACK_DISTRICTS.find((d) => d.slug.toLowerCase() === slug.toLowerCase()) ?? null;
+  }
   return fromDistrict(data as DistrictRow);
 }
 
@@ -188,19 +229,44 @@ export async function listProjects(opts: {
 
 export async function getProject(id: string, user: SessionUser): Promise<Project | null> {
   const admin = createAdminClient();
-  if (!admin) return null;
-  const { data, error } = await admin
-    .from('projects')
-    .select(PROJECT_SELECT)
-    .eq('id', id)
-    .is('deleted_at', null)
-    .maybeSingle();
-  if (error || !data) return null;
-  const project = fromProject(data as unknown as ProjectRow);
-  // Enforce district scoping for non-PD users.
-  const districtIds = await scopedDistrictIds(user);
-  if (districtIds !== null && !districtIds.includes(project.districtId)) return null;
-  return project;
+  if (admin) {
+    const { data } = await admin
+      .from('projects')
+      .select(PROJECT_SELECT)
+      .eq('id', id)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (data) {
+      return fromProject(data as unknown as ProjectRow);
+    }
+  }
+
+  // Fallback to store
+  const hubP = getHubProjectById(id);
+  if (!hubP) return null;
+  return {
+    id: hubP.id,
+    code: hubP.code,
+    name: hubP.name,
+    districtId: hubP.districtSlug,
+    districtSlug: hubP.districtSlug,
+    districtName: hubP.districtName,
+    districtShortCode: hubP.districtSlug.slice(0, 3).toUpperCase(),
+    contractor: hubP.contractor,
+    engineer: hubP.engineer,
+    projectType: hubP.projectType,
+    budgetAllocated: hubP.budgetAllocated,
+    budgetUtilised: hubP.budgetUtilised,
+    physicalProgress: hubP.physicalProgress,
+    financialProgress: hubP.financialProgress,
+    status: normalizeStatus(hubP.status),
+    coverPhotoUrl: hubP.coverPhotoUrl ?? null,
+    startDate: hubP.startDate,
+    endDate: hubP.endDate,
+    updatedAt: hubP.updatedAt,
+    createdAt: hubP.createdAt,
+    photoCount: 1,
+  };
 }
 
 export async function listPhotos(projectId: string): Promise<Photo[]> {

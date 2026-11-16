@@ -18,6 +18,7 @@ import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Panel } from '@/components/ui/Panel';
 import { ProgressBar, type ProgressTone } from '@/components/ui/ProgressBar';
 import { StatCard } from '@/components/ui/StatCard';
+import { DistrictCommandCards } from '@/components/monitoring/DistrictCommandCards';
 import { getSessionUser } from '@/lib/auth/session';
 import {
   ASSET_UPLOADS,
@@ -123,6 +124,9 @@ export default async function OfficerDashboardPage() {
           accent="danger"
         />
       </section>
+
+      {/* District Command Hubs (Created by PD - Galle, Matara, Hambantota) */}
+      <DistrictCommandCards user={user} basePath="/officer" />
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel
