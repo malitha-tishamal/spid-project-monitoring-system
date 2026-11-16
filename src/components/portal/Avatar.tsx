@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { initials } from '@/lib/utils';
 import { cn } from '@/lib/utils';
@@ -15,24 +14,22 @@ type AvatarProps = {
 export function Avatar({ name, url, size = 36, className }: AvatarProps) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [url]);
-  const style = { width: size, height: size };
+  const style = { width: size, height: size, minWidth: size, minHeight: size };
 
   if (url && !failed) {
     return (
       <span
         className={cn(
-          'relative shrink-0 overflow-hidden rounded-full border border-portal-line',
+          'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-portal-line relative bg-portal-canvas',
           className,
         )}
         style={style}
       >
-        <Image
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
           src={url}
-          alt=""
-          fill
-          sizes={`${size}px`}
-          className="object-cover"
-          unoptimized
+          alt={name}
+          className="h-full w-full object-cover rounded-full"
           onError={() => setFailed(true)}
         />
       </span>
@@ -41,7 +38,7 @@ export function Avatar({ name, url, size = 36, className }: AvatarProps) {
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-tertiary-500 font-mono font-semibold text-white',
+        'inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-tertiary-500 font-mono font-semibold text-white select-none',
         className,
       )}
       style={{ ...style, fontSize: Math.max(9, size * 0.32) }}

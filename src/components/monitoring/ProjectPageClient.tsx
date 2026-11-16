@@ -96,6 +96,12 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
   const [irrFormOpen, setIrrFormOpen] = useState(false);
   const [auditLogOpen, setAuditLogOpen] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const [editingSiteOrder, setEditingSiteOrder] = useState<SiteOrderDirective | null>(null);
+  const [editingIpc, setEditingIpc] = useState<IPCEntry | null>(null);
+  const [editingBoqItem, setEditingBoqItem] = useState<BOQComponent | null>(null);
+  const [boqItemModalOpen, setBoqItemModalOpen] = useState(false);
+  const [financialSpecsModalOpen, setFinancialSpecsModalOpen] = useState(false);
+  const [projectDetailsModalOpen, setProjectDetailsModalOpen] = useState(false);
 
   // Forms state
   const [saving, setSaving] = useState(false);
@@ -103,7 +109,7 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
   const [uploading, setUploading] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
-  const canManage = isAdminRole(user.role);
+  const canManage = isAdminRole(user.role) || user.role === 'technical_officer';
   const isTO = user.role === 'technical_officer';
   const canDataEntry = isTO || canManage;
 
@@ -142,7 +148,7 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
     return Math.round(sum * 10) / 10;
   }, [boqComponents, p.physicalProgress]);
 
-  const targetProgress = p.targetPhysicalProgress ?? 68.5;
+  const targetProgress = p.targetProgress ?? p.targetPhysicalProgress ?? 68.5;
   const variance = Math.round((weightedPhysicalCalculated - targetProgress) * 10) / 10;
 
   const ipcs: IPCEntry[] = useMemo(() => p.ipcs || [], [p.ipcs]);
@@ -166,9 +172,24 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
   const uncommittedBalance = Math.max(0, totalContractBudget - totalDisbursed - underReviewIPCAmount);
   const retentionHeld = p.retentionHeldAmount ?? Math.round(paidIPCAmount * 0.05);
 
-  const totalDays = p.totalContractDays || 320;
-  const daysElapsed = p.daysElapsed || 148;
-  const timeElapsedPct = Math.round((daysElapsed / totalDays) * 1000) / 10;
+  const { totalDays, daysElapsed, timeElapsedPct } = useMemo(() => {
+    if (p.startDate && p.endDate) {
+      const start = new Date(p.startDate).getTime();
+      const end = new Date(p.endDate).getTime();
+      const now = Date.now();
+      const total = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
+      const elapsed = Math.max(0, Math.min(total, Math.round((now - start) / (1000 * 60 * 60 * 24))));
+      const pct = Math.round((elapsed / total) * 1000) / 10;
+      return { totalDays: total, daysElapsed: elapsed, timeElapsedPct: pct };
+    }
+    const total = p.totalContractDays || 320;
+    const elapsed = p.daysElapsed || 148;
+    return {
+      totalDays: total,
+      daysElapsed: elapsed,
+      timeElapsedPct: Math.round((elapsed / total) * 1000) / 10,
+    };
+  }, [p.startDate, p.endDate, p.totalContractDays, p.daysElapsed]);
 
   // Toggle compliance item
   async function handleToggleCompliance(itemId: string) {
@@ -235,6 +256,62 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
     }
   }
 
+  async function handleDeleteSiteOrder(orderId: string) {
+    if (!confirm('Are you sure you want to delete this directive?')) return;
+    try {
+      const res = await fetch(`/api/hub-projects/${p.id}/site-orders?orderId=${orderId}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete directive');
+      const data = await res.json();
+      setHubProject(data.project);
+      toast.success('Directive deleted');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error deleting directive';
+      toast.error(msg);
+    }
+  }
+
+  async function handleDeleteIpc(ipcId: string) {
+    if (!confirm('Are you sure you want to delete this IPC claim?')) return;
+    try {
+      const res = await fetch(`/api/hub-projects/${p.id}/ipc?ipcId=${ipcId}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete IPC');
+      const data = await res.json();
+      setHubProject(data.project);
+      toast.success('IPC certificate deleted & financials recalculated');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error deleting IPC';
+      toast.error(msg);
+    }
+  }
+
+  async function handleDeleteBOQComponent(itemId: string) {
+    if (boqComponents.length <= 1) {
+      toast.error('Project must retain at least one BOQ component');
+      return;
+    }
+    const itemToDelete = boqComponents.find((b) => b.id === itemId);
+    if (!confirm(`Are you sure you want to delete "${itemToDelete?.name || 'this BOQ component'}"?`)) return;
+
+    const remaining = boqComponents.filter((b) => b.id !== itemId);
+    try {
+      const res = await fetch(`/api/hub-projects/${p.id}/boq`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ boqComponents: remaining }),
+      });
+      if (!res.ok) throw new Error('Failed to delete BOQ component');
+      const data = await res.json();
+      setHubProject(data.project);
+      toast.success('BOQ component deleted & physical progress recalculated');
+    } catch {
+      toast.error('Failed to delete BOQ component');
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* ---------------- Top Header: Breadcrumb & Actions ---------------- */}
@@ -292,6 +369,18 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
             <History className="h-3.5 w-3.5 text-slate-600" />
             <span>Audit Log</span>
           </button>
+
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => setProjectDetailsModalOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary-500 bg-primary-50 px-3 text-[11px] font-bold text-primary-700 shadow-sm transition-colors hover:bg-primary-100 dark:border-primary-700 dark:bg-primary-950 dark:text-primary-300"
+              title="Edit Project Specs, Budget, Dates & Contractors"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Edit Project Specs & Data</span>
+            </button>
+          )}
 
           {canDataEntry && (
             <button
@@ -417,10 +506,18 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
 
         {/* 4 Metadata Info Boxes */}
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-portal-line/80 bg-white p-3 dark:bg-portal-surface">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
-              <MapPin className="h-3 w-3 text-primary-600" />
-              <span>District & Basin</span>
+          <div
+            onClick={() => canManage && setProjectDetailsModalOpen(true)}
+            className="group relative cursor-pointer rounded-lg border border-portal-line/80 bg-white p-3 transition-colors hover:border-primary-400 hover:bg-primary-50/20 dark:bg-portal-surface"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
+                <MapPin className="h-3 w-3 text-primary-600" />
+                <span>District & Basin</span>
+              </div>
+              {canManage && (
+                <Pencil className="h-3 w-3 text-portal-muted opacity-0 transition-opacity group-hover:opacity-100" />
+              )}
             </div>
             <p className="mt-1 text-xs font-bold text-portal-ink">
               {p.districtName} / {p.subDivision || 'Baddegama Sub-Div'}
@@ -428,33 +525,57 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
             <p className="text-[10.5px] text-portal-subtext">{p.riverBasin}</p>
           </div>
 
-          <div className="rounded-lg border border-portal-line/80 bg-white p-3 dark:bg-portal-surface">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
-              <Layers className="h-3 w-3 text-primary-600" />
-              <span>Civil Contractor</span>
+          <div
+            onClick={() => canManage && setProjectDetailsModalOpen(true)}
+            className="group relative cursor-pointer rounded-lg border border-portal-line/80 bg-white p-3 transition-colors hover:border-primary-400 hover:bg-primary-50/20 dark:bg-portal-surface"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
+                <Layers className="h-3 w-3 text-primary-600" />
+                <span>Civil Contractor</span>
+              </div>
+              {canManage && (
+                <Pencil className="h-3 w-3 text-portal-muted opacity-0 transition-opacity group-hover:opacity-100" />
+              )}
             </div>
             <p className="mt-1 text-xs font-bold text-portal-ink">{p.contractor}</p>
             <p className="font-mono text-[10px] text-portal-subtext">{p.contractorRegNo}</p>
           </div>
 
-          <div className="rounded-lg border border-portal-line/80 bg-white p-3 dark:bg-portal-surface">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
-              <Users className="h-3 w-3 text-primary-600" />
-              <span>Personnel Assigned</span>
+          <div
+            onClick={() => canManage && setProjectDetailsModalOpen(true)}
+            className="group relative cursor-pointer rounded-lg border border-portal-line/80 bg-white p-3 transition-colors hover:border-primary-400 hover:bg-primary-50/20 dark:bg-portal-surface"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
+                <Users className="h-3 w-3 text-primary-600" />
+                <span>Personnel Assigned</span>
+              </div>
+              {canManage && (
+                <Pencil className="h-3 w-3 text-portal-muted opacity-0 transition-opacity group-hover:opacity-100" />
+              )}
             </div>
             <p className="mt-1 text-xs font-bold text-portal-ink">{p.engineer}</p>
             <p className="text-[10px] text-portal-subtext">{p.assignedTO}</p>
           </div>
 
-          <div className="rounded-lg border border-portal-line/80 bg-white p-3 dark:bg-portal-surface">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
-              <Calendar className="h-3 w-3 text-primary-600" />
-              <span>Schedule Window</span>
+          <div
+            onClick={() => canManage && setProjectDetailsModalOpen(true)}
+            className="group relative cursor-pointer rounded-lg border border-portal-line/80 bg-white p-3 transition-colors hover:border-primary-400 hover:bg-primary-50/20 dark:bg-portal-surface"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-portal-muted">
+                <Calendar className="h-3 w-3 text-primary-600" />
+                <span>Schedule Window</span>
+              </div>
+              {canManage && (
+                <Pencil className="h-3 w-3 text-portal-muted opacity-0 transition-opacity group-hover:opacity-100" />
+              )}
             </div>
             <p className="mt-1 text-xs font-bold text-portal-ink">
               {p.scheduleWindow || `${formatDate(p.startDate)} - ${formatDate(p.endDate)}`}
             </p>
-            <p className="text-[10px] text-emerald-600 font-semibold">Rev 0 | Nil Cost Overrun</p>
+            <p className="text-[10px] text-emerald-600 font-semibold">{p.scheduleRevision || 'Rev 0 | Nil Cost Overrun'}</p>
           </div>
         </div>
       </section>
@@ -519,13 +640,27 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                     AS-OF: WEEK 10 (MAR 2026)
                   </span>
                   {canDataEntry && (
-                    <button
-                      type="button"
-                      onClick={() => setBoqModalOpen(true)}
-                      className="inline-flex h-7 items-center gap-1 rounded-md bg-primary-600 px-2.5 text-[10.5px] font-bold text-white shadow-sm hover:bg-primary-700"
-                    >
-                      <Pencil className="h-3 w-3" /> Update Weights / Actuals
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBoqItem(null);
+                          setBoqItemModalOpen(true);
+                        }}
+                        className="inline-flex h-7 items-center gap-1 rounded-md bg-emerald-600 px-2.5 text-[10.5px] font-bold text-white shadow-sm hover:bg-emerald-700"
+                        title="Add a new BOQ component to this scheme"
+                      >
+                        <Plus className="h-3 w-3" /> Add Component
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBoqModalOpen(true)}
+                        className="inline-flex h-7 items-center gap-1 rounded-md bg-primary-600 px-2.5 text-[10.5px] font-bold text-white shadow-sm hover:bg-primary-700"
+                        title="Batch update weights & actuals"
+                      >
+                        <Sliders className="h-3 w-3" /> Batch Update
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -541,6 +676,7 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                       <th className="px-3 py-2.5 text-center">Actual (Ci)</th>
                       <th className="px-3 py-2.5">Weighted Actual</th>
                       <th className="px-4 py-2.5">Inspection & Quality Notes</th>
+                      <th className="px-3 py-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-portal-line/70">
@@ -600,6 +736,31 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                           </span>
                           <p className="mt-0.5 text-[10px] text-portal-subtext">{b.notes}</p>
                         </td>
+                        <td className="px-3 py-3 text-right">
+                          {canDataEntry && (
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingBoqItem(b);
+                                  setBoqItemModalOpen(true);
+                                }}
+                                className="rounded p-1.5 text-portal-muted hover:bg-portal-input hover:text-portal-ink transition-colors"
+                                title="Edit BOQ Component"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteBOQComponent(b.id)}
+                                className="rounded p-1.5 text-portal-muted hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950 transition-colors"
+                                title="Delete BOQ Component"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -620,7 +781,7 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                       <td className="px-3 py-3 text-center font-mono font-black text-portal-ink">
                         —
                       </td>
-                      <td colSpan={2} className="px-3 py-3">
+                      <td colSpan={3} className="px-3 py-3">
                         <span className="font-heading text-sm font-black text-portal-ink">
                           {weightedPhysicalCalculated}%
                         </span>{' '}
@@ -650,19 +811,34 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                     </h2>
                   </div>
                   <p className="mt-0.5 text-[10.5px] text-portal-subtext">
-                    Contract Sum: {formatLkr(totalContractBudget)} | Advance Limit: {p.advanceLimitPercent ?? 20.0}% | Retention Held (5%): {formatLkr(retentionHeld)}
+                    Contract Sum: {formatLkr(totalContractBudget)} | Advance Limit: {p.advanceLimitPercent ?? 20.0}% | Retention Held ({p.retentionPercent ?? 5.0}%): {formatLkr(retentionHeld)}
                   </p>
                 </div>
 
-                {canDataEntry && (
-                  <button
-                    type="button"
-                    onClick={() => setIpcModalOpen(true)}
-                    className="inline-flex h-7 items-center gap-1 rounded-md bg-emerald-600 px-2.5 text-[10.5px] font-bold text-white shadow-sm hover:bg-emerald-700"
-                  >
-                    <Plus className="h-3 w-3" /> Record IPC Claim
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {canDataEntry && (
+                    <button
+                      type="button"
+                      onClick={() => setFinancialSpecsModalOpen(true)}
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-portal-line bg-white px-2.5 text-[10.5px] font-bold text-portal-ink shadow-sm hover:bg-portal-input dark:bg-portal-surface"
+                      title="Edit Contract Sum, Advance Payment, and Retention parameters"
+                    >
+                      <Pencil className="h-3 w-3 text-portal-muted" /> Edit Specs
+                    </button>
+                  )}
+                  {canDataEntry && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingIpc(null);
+                        setIpcModalOpen(true);
+                      }}
+                      className="inline-flex h-7 items-center gap-1 rounded-md bg-emerald-600 px-2.5 text-[10.5px] font-bold text-white shadow-sm hover:bg-emerald-700"
+                    >
+                      <Plus className="h-3 w-3" /> Record IPC Claim
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* IPC Cards Grid */}
@@ -674,16 +850,41 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs text-portal-ink">{ipc.ipcNumber}</span>
-                      <span
-                        className={cn(
-                          'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase',
-                          ipc.status === 'PAID'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase',
+                            ipc.status === 'PAID'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'
+                          )}
+                        >
+                          {ipc.status}
+                        </span>
+                        {canManage && (
+                          <div className="flex items-center gap-0.5 border-l border-portal-line pl-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingIpc(ipc);
+                                setIpcModalOpen(true);
+                              }}
+                              className="rounded p-1 text-portal-muted hover:text-portal-ink"
+                              title="Edit IPC"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteIpc(ipc.id)}
+                              className="rounded p-1 text-portal-muted hover:text-rose-600"
+                              title="Delete IPC"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
                         )}
-                      >
-                        {ipc.status}
-                      </span>
+                      </div>
                     </div>
 
                     <p className="mt-1 text-[10px] text-portal-muted">
@@ -694,16 +895,38 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                       {formatLkr(ipc.amount)}
                     </p>
 
-                    <div className="mt-2 border-t border-portal-line/60 pt-2 text-[10px] text-portal-subtext">
+                    <div className="mt-2 flex items-center justify-between border-t border-portal-line/60 pt-2 text-[10px]">
                       {ipc.paidDate ? (
-                        <p>
-                          Paid on: {ipc.paidDate} <span className="font-mono">{ipc.voucherNumber}</span>
+                        <p className="text-portal-subtext">
+                          Paid on: {ipc.paidDate} <span className="font-mono font-bold text-portal-ink">{ipc.voucherNumber}</span>
                         </p>
                       ) : (
                         <p className="text-amber-700 dark:text-amber-300 font-medium">
                           Verified: {ipc.verifiedBy || 'TO Awaiting Director Sign'}
                         </p>
                       )}
+                      {ipc.voucherImageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxPhoto(ipc.voucherImageUrl!)}
+                          className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[9.5px] font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"
+                          title="View Voucher Slip"
+                        >
+                          <ImageIcon className="h-3 w-3" /> Slip
+                        </button>
+                      ) : canManage ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingIpc(ipc);
+                            setIpcModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 text-[9.5px] font-semibold text-portal-muted hover:text-portal-ink"
+                          title="Upload Voucher Slip Photo"
+                        >
+                          <UploadCloud className="h-3 w-3" /> +Slip
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 ))}
@@ -719,21 +942,21 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                 </div>
 
                 <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700 flex">
-                  {/* Paid segment */}
-                  <div
-                    className="h-full bg-emerald-600"
-                    style={{ width: `${Math.min(100, (paidIPCAmount / totalContractBudget) * 100)}%` }}
-                    title={`Paid: ${formatLkr(paidIPCAmount)}`}
-                  />
                   {/* Advance segment */}
                   <div
-                    className="h-full bg-teal-500"
+                    className="h-full bg-teal-500 transition-all duration-300"
                     style={{ width: `${Math.min(100, ((advancePaid - advanceRecovered) / totalContractBudget) * 100)}%` }}
                     title={`Advance: ${formatLkr(advancePaid - advanceRecovered)}`}
                   />
+                  {/* Paid segment */}
+                  <div
+                    className="h-full bg-emerald-600 transition-all duration-300"
+                    style={{ width: `${Math.min(100, (paidIPCAmount / totalContractBudget) * 100)}%` }}
+                    title={`Paid: ${formatLkr(paidIPCAmount)}`}
+                  />
                   {/* Under review segment */}
                   <div
-                    className="h-full bg-indigo-400"
+                    className="h-full bg-indigo-400 transition-all duration-300"
                     style={{ width: `${Math.min(100, (underReviewIPCAmount / totalContractBudget) * 100)}%` }}
                     title={`Under Review: ${formatLkr(underReviewIPCAmount)}`}
                   />
@@ -813,7 +1036,32 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                           {order.badge}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px] text-portal-muted">{order.date}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px] text-portal-muted">{order.date}</span>
+                        {canManage && (
+                          <div className="flex items-center gap-1 border-l border-portal-line pl-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingSiteOrder(order);
+                                setSiteOrderModalOpen(true);
+                              }}
+                              className="rounded p-1 text-portal-muted hover:bg-portal-input hover:text-portal-ink"
+                              title="Edit Directive"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteSiteOrder(order.id)}
+                              className="rounded p-1 text-portal-muted hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950"
+                              title="Delete Directive"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <p className="mt-1.5 text-xs font-bold text-portal-ink">{order.title}</p>
@@ -1029,9 +1277,37 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
 
       {activeTab === 'financials' && (
         <div className="card-modern p-6 border border-portal-line bg-white shadow-sm dark:bg-portal-surface space-y-4">
-          <h2 className="font-heading text-lg font-bold text-portal-ink">
-            Comprehensive Financial Ledger & Payment Audits
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-heading text-lg font-bold text-portal-ink">
+              Comprehensive Financial Ledger & Payment Audits
+            </h2>
+            <div className="flex items-center gap-2">
+              {canDataEntry && (
+                <button
+                  type="button"
+                  onClick={() => setFinancialSpecsModalOpen(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-portal-line bg-white px-3 text-xs font-bold text-portal-ink shadow-sm hover:bg-portal-input dark:bg-portal-surface"
+                  title="Edit Contract Sum, Advance Payment, and Retention parameters"
+                >
+                  <Pencil className="h-3.5 w-3.5 text-portal-muted" />
+                  <span>Edit Specs</span>
+                </button>
+              )}
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingIpc(null);
+                    setIpcModalOpen(true);
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Record IPC Claim</span>
+                </button>
+              )}
+            </div>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-portal-line bg-portal-canvas text-[10px] font-bold uppercase text-portal-muted">
@@ -1042,6 +1318,7 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                   <th className="p-3 text-center">Status</th>
                   <th className="p-3">Voucher / Payment Ref</th>
                   <th className="p-3">Verified By</th>
+                  <th className="p-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-portal-line">
@@ -1055,8 +1332,47 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
                         {ipc.status}
                       </span>
                     </td>
-                    <td className="p-3 font-mono">{ipc.voucherNumber || 'Under Review'}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-portal-ink">{ipc.voucherNumber || 'Under Review'}</span>
+                        {ipc.voucherImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxPhoto(ipc.voucherImageUrl!)}
+                            className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[9.5px] font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"
+                            title="View Voucher Slip"
+                          >
+                            <ImageIcon className="h-3 w-3" /> View Slip
+                          </button>
+                        )}
+                      </div>
+                    </td>
                     <td className="p-3 text-portal-subtext">{ipc.verifiedBy}</td>
+                    <td className="p-3 text-right">
+                      {canManage && (
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingIpc(ipc);
+                              setIpcModalOpen(true);
+                            }}
+                            className="rounded p-1 text-portal-muted hover:bg-portal-input hover:text-portal-ink"
+                            title="Edit IPC"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteIpc(ipc.id)}
+                            className="rounded p-1 text-portal-muted hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950"
+                            title="Delete IPC"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1150,14 +1466,90 @@ export function ProjectPageClient({ project: initialProject, user, basePath }: P
         />
       )}
 
-      {/* 3. IPC RECORD MODAL */}
+      {/* 2.1 SINGLE BOQ ITEM MODAL (ADD / EDIT) */}
+      {boqItemModalOpen && (
+        <BOQItemModal
+          project={p}
+          item={editingBoqItem}
+          existingItems={boqComponents}
+          onClose={() => {
+            setBoqItemModalOpen(false);
+            setEditingBoqItem(null);
+          }}
+          onSuccess={(updated) => {
+            setHubProject(updated);
+            setBoqItemModalOpen(false);
+            setEditingBoqItem(null);
+          }}
+        />
+      )}
+
+      {/* 3.0 FINANCIAL SPECS & BUDGET MODAL */}
+      {financialSpecsModalOpen && (
+        <FinancialSpecsModal
+          project={p}
+          onClose={() => setFinancialSpecsModalOpen(false)}
+          onSuccess={(updated) => {
+            setHubProject(updated);
+            setFinancialSpecsModalOpen(false);
+          }}
+        />
+      )}
+
+      {/* 3. IPC RECORD / EDIT MODAL */}
       {ipcModalOpen && (
         <IPCRecordModal
           project={p}
-          onClose={() => setIpcModalOpen(false)}
+          initialIpc={editingIpc}
+          onClose={() => {
+            setIpcModalOpen(false);
+            setEditingIpc(null);
+          }}
           onSuccess={(updated) => {
             setHubProject(updated);
             setIpcModalOpen(false);
+            setEditingIpc(null);
+          }}
+        />
+      )}
+
+      {/* 3.1 SITE ORDER DIRECTIVE MODAL */}
+      {siteOrderModalOpen && (
+        <SiteOrderModal
+          project={p}
+          order={editingSiteOrder}
+          onClose={() => {
+            setSiteOrderModalOpen(false);
+            setEditingSiteOrder(null);
+          }}
+          onSuccess={(updated) => {
+            setHubProject(updated);
+            setSiteOrderModalOpen(false);
+            setEditingSiteOrder(null);
+          }}
+        />
+      )}
+
+      {/* 3.2 HYDROLOGY & RAIN LOG MODAL */}
+      {hydrologyModalOpen && (
+        <HydrologyModal
+          project={p}
+          onClose={() => setHydrologyModalOpen(false)}
+          onSuccess={(updated) => {
+            setHubProject(updated);
+            setHydrologyModalOpen(false);
+          }}
+        />
+      )}
+
+      {/* 3.3 EDIT PROJECT SPECS & DETAILS MODAL */}
+      {projectDetailsModalOpen && (
+        <ProjectDetailsModal
+          project={p}
+          onClose={() => setProjectDetailsModalOpen(false)}
+          onSuccess={(updated) => {
+            setHubProject(updated);
+            setProjectDetailsModalOpen(false);
           }}
         />
       )}
@@ -1462,7 +1854,7 @@ function WeeklyUpdateModal({
   );
 }
 
-// ---------------- Helper Component 2: BOQ Update Modal ----------------
+// ---------------- Helper Component 2: BOQ Update Modal (Add, Edit, Delete, Recalculate) ----------------
 function BOQUpdateModal({
   project,
   boqComponents,
@@ -1474,13 +1866,61 @@ function BOQUpdateModal({
   onClose: () => void;
   onSuccess: (p: HubProject) => void;
 }) {
-  const [items, setItems] = useState<BOQComponent[]>(boqComponents);
+  const [items, setItems] = useState<BOQComponent[]>(
+    boqComponents.length > 0
+      ? boqComponents
+      : [
+          {
+            id: 'boq-1',
+            itemCode: 'BOQ Items 1.01 - 1.10',
+            name: '1.0 Site Demarcation & Foundation Works',
+            description: '',
+            weight: 20.0,
+            targetProgress: 100.0,
+            actualProgress: 0.0,
+            weightedActual: 0.0,
+            statusTag: 'IN PROGRESS',
+            statusTone: 'info',
+            notes: 'Initial site preparation and excavation',
+          },
+        ]
+  );
   const [saving, setSaving] = useState(false);
 
-  // Dynamic formula preview
+  // Dynamic formula preview: P = sum(Wi * Ci) / 100
   const liveTotal = useMemo(() => {
-    return items.reduce((acc, b) => acc + ((b.weight || 0) * (b.actualProgress || 0)) / 100, 0);
+    return items.reduce((acc, b) => acc + ((Number(b.weight) || 0) * (Number(b.actualProgress) || 0)) / 100, 0);
   }, [items]);
+
+  const totalWeight = useMemo(() => {
+    return items.reduce((acc, b) => acc + (Number(b.weight) || 0), 0);
+  }, [items]);
+
+  function handleAddComponent() {
+    const nextIdx = items.length + 1;
+    const newItem: BOQComponent = {
+      id: `boq-${Date.now().toString(36)}`,
+      itemCode: `BOQ Items ${nextIdx}.01 - ${nextIdx}.15`,
+      name: `${nextIdx}.0 Structural & Ancillary Works Component`,
+      description: 'Scheduled construction component per approved engineering drawings',
+      weight: 10.0,
+      targetProgress: 100.0,
+      actualProgress: 0.0,
+      weightedActual: 0.0,
+      statusTag: 'IN PROGRESS',
+      statusTone: 'info',
+      notes: 'Work commencing per approved quality plan',
+    };
+    setItems([...items, newItem]);
+  }
+
+  function handleDeleteComponent(id: string) {
+    if (items.length <= 1) {
+      toast.error('Project must retain at least one BOQ component');
+      return;
+    }
+    setItems(items.filter((b) => b.id !== id));
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -1494,10 +1934,10 @@ function BOQUpdateModal({
 
       if (!res.ok) throw new Error('Failed to update BOQ');
       const data = await res.json();
-      toast.success(`BOQ Updated! Calculated Physical Progress: ${liveTotal.toFixed(1)}%`);
+      toast.success(`BOQ Components updated! Physical Progress recalculated to: ${liveTotal.toFixed(1)}%`);
       onSuccess(data.project);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error';
+      const msg = err instanceof Error ? err.message : 'Error updating BOQ';
       toast.error(msg);
     } finally {
       setSaving(false);
@@ -1506,13 +1946,16 @@ function BOQUpdateModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
         <div className="flex items-center justify-between border-b border-portal-line pb-3">
           <div>
-            <h3 className="font-heading text-base font-bold text-portal-ink">
-              Update BOQ Progress & Weights
+            <h3 className="font-heading text-base font-bold text-portal-ink flex items-center gap-2">
+              <Sliders className="h-4 w-4 text-primary-600" />
+              Manage & Calculate BOQ Work Components
             </h3>
-            <p className="text-xs text-portal-subtext">Formula: P = Σ (Wi × Ci)</p>
+            <p className="text-xs text-portal-subtext">
+              Dynamic Engineering Formula: P = Σ (Wi × Ci) | Weights should sum to 100%
+            </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-portal-muted hover:bg-portal-input">
             <X className="h-5 w-5" />
@@ -1520,22 +1963,75 @@ function BOQUpdateModal({
         </div>
 
         <form onSubmit={handleSave} className="mt-4 space-y-4 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-portal-ink">
+              Component Items ({items.length})
+            </span>
+            <button
+              type="button"
+              onClick={handleAddComponent}
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary-600 px-3 text-[11px] font-bold text-white hover:bg-primary-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add BOQ Component</span>
+            </button>
+          </div>
+
           <div className="space-y-3">
             {items.map((item, idx) => (
-              <div key={item.id} className="rounded-xl border border-portal-line bg-portal-canvas/50 p-3.5 space-y-2">
-                <div className="flex justify-between font-bold text-portal-ink">
-                  <span>{item.name}</span>
-                  <span className="font-mono text-primary-600">
-                    Weighted: {(((item.weight || 0) * (item.actualProgress || 0)) / 100).toFixed(2)}%
-                  </span>
+              <div
+                key={item.id}
+                className="rounded-xl border border-portal-line bg-portal-canvas/50 p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-1 items-center gap-2">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">
+                      {idx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={item.name}
+                      onChange={(e) => {
+                        const copy = [...items];
+                        copy[idx] = { ...copy[idx], name: e.target.value };
+                        setItems(copy);
+                      }}
+                      className="h-8 flex-1 rounded-lg border border-portal-line bg-white px-2.5 font-bold text-portal-ink text-xs"
+                      placeholder="BOQ Component Name"
+                      required
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={item.itemCode || ''}
+                      onChange={(e) => {
+                        const copy = [...items];
+                        copy[idx] = { ...copy[idx], itemCode: e.target.value };
+                        setItems(copy);
+                      }}
+                      className="h-8 w-44 rounded-lg border border-portal-line bg-white px-2 font-mono text-[11px]"
+                      placeholder="e.g. BOQ Items 1.01 - 1.14"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteComponent(item.id)}
+                      className="rounded-lg p-1.5 text-portal-muted hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950"
+                      title="Delete BOQ Component"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-portal-muted">Weight (%)</label>
+                    <label className="text-[10px] uppercase font-bold text-portal-muted">Weight Wi (%)</label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="0.1"
+                      min="0"
+                      max="100"
                       value={item.weight}
                       onChange={(e) => {
                         const val = parseFloat(e.target.value) || 0;
@@ -1543,14 +2039,33 @@ function BOQUpdateModal({
                         copy[idx] = { ...copy[idx], weight: val };
                         setItems(copy);
                       }}
-                      className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2 font-mono font-bold"
+                      className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2 font-mono font-bold text-portal-ink"
+                      required
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] uppercase font-bold text-portal-muted">Actual Completion (%)</label>
+                    <label className="text-[10px] uppercase font-bold text-portal-muted">Target Progress (%)</label>
                     <input
                       type="number"
                       step="0.5"
+                      min="0"
+                      max="100"
+                      value={item.targetProgress}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value) || 0;
+                        const copy = [...items];
+                        copy[idx] = { ...copy[idx], targetProgress: val };
+                        setItems(copy);
+                      }}
+                      className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2 font-mono text-portal-muted"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-portal-muted">Actual Ci (%)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
                       max="100"
                       value={item.actualProgress}
                       onChange={(e) => {
@@ -1559,32 +2074,72 @@ function BOQUpdateModal({
                         copy[idx] = { ...copy[idx], actualProgress: val };
                         setItems(copy);
                       }}
-                      className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2 font-mono font-bold text-primary-700"
+                      className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2 font-mono font-extrabold text-primary-700"
+                      required
                     />
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-portal-muted">Status Tag</label>
+                    <select
+                      value={item.statusTag || 'IN PROGRESS'}
+                      onChange={(e) => {
+                        const copy = [...items];
+                        copy[idx] = { ...copy[idx], statusTag: e.target.value };
+                        setItems(copy);
+                      }}
+                      className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2 font-bold text-[11px]"
+                    >
+                      <option value="IN PROGRESS">IN PROGRESS</option>
+                      <option value="COMPLETED">COMPLETED</option>
+                      <option value="ON TRACK">ON TRACK</option>
+                      <option value="CURING IN PROGRESS">CURING IN PROGRESS</option>
+                      <option value="DELAYED - WORKSHOP">DELAYED - WORKSHOP</option>
+                      <option value="AHEAD (+5%)">AHEAD (+5%)</option>
+                      <option value="MOBILIZED">MOBILIZED</option>
+                    </select>
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[10px] uppercase font-bold text-portal-muted">Quality / Inspection Notes</label>
+                  <label className="text-[10px] uppercase font-bold text-portal-muted">
+                    Inspection & Quality Assurance Notes
+                  </label>
                   <input
                     type="text"
-                    value={item.notes}
+                    value={item.notes || ''}
                     onChange={(e) => {
                       const copy = [...items];
                       copy[idx] = { ...copy[idx], notes: e.target.value };
                       setItems(copy);
                     }}
-                    className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2 text-[11px]"
+                    placeholder="e.g. 28-day cube strength verified; compaction test certified..."
+                    className="mt-1 h-8 w-full rounded-lg border border-portal-line bg-white px-2.5 text-[11px]"
                   />
+                </div>
+
+                <div className="flex justify-between border-t border-portal-line/60 pt-2 text-[10.5px]">
+                  <span className="text-portal-muted">
+                    Calculation: ({item.weight}% × {item.actualProgress}%) / 100
+                  </span>
+                  <span className="font-mono font-bold text-primary-600">
+                    Component Weighted: {(((item.weight || 0) * (item.actualProgress || 0)) / 100).toFixed(2)}%
+                  </span>
                 </div>
               </div>
             ))}
           </div>
 
           {/* Dynamic Sum Preview */}
-          <div className="rounded-xl bg-primary-50 p-3.5 text-primary-900 dark:bg-primary-950 dark:text-primary-200 flex items-center justify-between font-bold">
-            <span>Calculated Physical Progress:</span>
-            <span className="font-mono text-lg">{liveTotal.toFixed(1)}%</span>
+          <div className="rounded-xl border border-primary-200 bg-primary-50 p-4 text-primary-900 dark:border-primary-900 dark:bg-primary-950 dark:text-primary-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-medium">Cumulative BOQ Weight: <span className="font-mono font-bold">{totalWeight.toFixed(1)}%</span> (Expected: 100%)</p>
+              <p className="text-[11px] font-bold">Dynamic Physical Progress: Σ (Wi × Ci)</p>
+            </div>
+            <div className="text-right">
+              <span className="font-heading text-2xl font-black text-primary-700 dark:text-primary-300">
+                {liveTotal.toFixed(1)}%
+              </span>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 border-t border-portal-line pt-4">
@@ -1596,7 +2151,7 @@ function BOQUpdateModal({
               disabled={saving}
               className="h-9 rounded-xl bg-primary-600 px-5 font-bold text-white hover:bg-primary-700 disabled:opacity-50"
             >
-              {saving ? 'Recalculating...' : 'Apply & Recalculate'}
+              {saving ? 'Applying...' : 'Apply & Recalculate Progress'}
             </button>
           </div>
         </form>
@@ -1605,8 +2160,233 @@ function BOQUpdateModal({
   );
 }
 
-// ---------------- Helper Component 3: IPC Record Modal ----------------
-function IPCRecordModal({
+// ---------------- Helper Component 2.1: Single BOQ Component Modal (Add & Edit) ----------------
+function BOQItemModal({
+  project,
+  item,
+  existingItems,
+  onClose,
+  onSuccess,
+}: {
+  project: HubProject;
+  item: BOQComponent | null;
+  existingItems: BOQComponent[];
+  onClose: () => void;
+  onSuccess: (p: HubProject) => void;
+}) {
+  const isEdit = !!item;
+  const [name, setName] = useState(item?.name || '');
+  const [itemCode, setItemCode] = useState(
+    item?.itemCode || `BOQ Items ${(existingItems.length + 1)}.01 - ${(existingItems.length + 1)}.10`
+  );
+  const [weight, setWeight] = useState(item?.weight ?? 15.0);
+  const [targetProgress, setTargetProgress] = useState(item?.targetProgress ?? 100.0);
+  const [actualProgress, setActualProgress] = useState(item?.actualProgress ?? 0.0);
+  const [statusTag, setStatusTag] = useState(item?.statusTag || 'IN PROGRESS');
+  const [notes, setNotes] = useState(item?.notes || '');
+  const [saving, setSaving] = useState(false);
+
+  const weightedActual = useMemo(() => {
+    return Math.round(((Number(weight) || 0) * (Number(actualProgress) || 0)) / 100 * 100) / 100;
+  }, [weight, actualProgress]);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const w = Number(weight) || 0;
+      const act = Number(actualProgress) || 0;
+      const tgt = Number(targetProgress) || 0;
+
+      let updatedList: BOQComponent[];
+      if (isEdit && item) {
+        updatedList = existingItems.map((b) =>
+          b.id === item.id
+            ? {
+                ...b,
+                name,
+                itemCode,
+                weight: w,
+                targetProgress: tgt,
+                actualProgress: act,
+                weightedActual: Math.round(((w * act) / 100) * 100) / 100,
+                statusTag,
+                notes,
+              }
+            : b
+        );
+      } else {
+        const newItem: BOQComponent = {
+          id: `boq-${Date.now().toString(36)}`,
+          itemCode,
+          name,
+          description: '',
+          weight: w,
+          targetProgress: tgt,
+          actualProgress: act,
+          weightedActual: Math.round(((w * act) / 100) * 100) / 100,
+          statusTag,
+          statusTone: 'info',
+          notes,
+        };
+        updatedList = [...existingItems, newItem];
+      }
+
+      const res = await fetch(`/api/hub-projects/${project.id}/boq`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ boqComponents: updatedList }),
+      });
+
+      if (!res.ok) throw new Error(isEdit ? 'Failed to update BOQ component' : 'Failed to add BOQ component');
+      const data = await res.json();
+      toast.success(isEdit ? 'BOQ Component updated & recalculated!' : 'New BOQ Component added & recalculated!');
+      onSuccess(data.project);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error';
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
+        <div className="flex items-center justify-between border-b border-portal-line pb-3">
+          <h3 className="font-heading text-base font-bold text-portal-ink flex items-center gap-2">
+            <Sliders className="h-4 w-4 text-primary-600" />
+            {isEdit ? 'Edit BOQ Work Component' : 'Add New BOQ Work Component'}
+          </h3>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-portal-muted hover:bg-portal-input">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="mt-4 space-y-3.5 text-xs">
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Component Name & Scope</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. 1.0 Site Demarcation & Foundation Preparation"
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold text-portal-ink"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">BOQ Item Reference Code</label>
+            <input
+              type="text"
+              value={itemCode}
+              onChange={(e) => setItemCode(e.target.value)}
+              placeholder="e.g. BOQ Items 1.01 - 1.10"
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono text-portal-ink"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Weight (Wi %)</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={weight}
+                onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold"
+                required
+              />
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Target %</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={targetProgress}
+                onChange={(e) => setTargetProgress(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono"
+                required
+              />
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Actual (Ci %)</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={actualProgress}
+                onChange={(e) => setActualProgress(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold text-portal-ink"
+                required
+              />
+            </div>
+          </div>
+
+          {/* Formula preview card */}
+          <div className="rounded-xl border border-portal-line bg-portal-canvas/70 p-3 flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-portal-subtext">Weighted Actual Contribution:</span>
+            <span className="font-mono text-sm font-black text-primary-600">
+              {weightedActual}%
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Status Tag</label>
+              <select
+                value={statusTag}
+                onChange={(e) => setStatusTag(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold"
+              >
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="ON TRACK">ON TRACK</option>
+                <option value="IN PROGRESS">IN PROGRESS</option>
+                <option value="CURING IN PROGRESS">CURING IN PROGRESS</option>
+                <option value="MOBILIZED">MOBILIZED</option>
+                <option value="DELAYED - WORKSHOP">DELAYED - WORKSHOP</option>
+                <option value="AHEAD (+5%)">AHEAD (+5%)</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Inspection / Quality Notes</label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="e.g. Passed slump & geo-stability tests"
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-portal-line pt-4">
+            <button type="button" onClick={onClose} className="h-9 rounded-xl border border-portal-line px-4 font-bold">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-9 rounded-xl bg-primary-600 px-5 font-bold text-white hover:bg-primary-700 disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Component'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Helper Component 2.2: Financial Specs / Ledger Settings Modal ----------------
+function FinancialSpecsModal({
   project,
   onClose,
   onSuccess,
@@ -1615,31 +2395,292 @@ function IPCRecordModal({
   onClose: () => void;
   onSuccess: (p: HubProject) => void;
 }) {
-  const [num, setNum] = useState(`IPC #${((project.ipcs || []).length + 1).toString().padStart(2, '0')} (Interim)`);
-  const [amount, setAmount] = useState(18500000);
-  const [status, setStatus] = useState<'PAID' | 'UNDER DE REVIEW'>('PAID');
-  const [voucher, setVoucher] = useState('#GAL-912');
+  const [budgetAllocated, setBudgetAllocated] = useState(project.budgetAllocated || 110000000);
+  const [advanceLimitPercent, setAdvanceLimitPercent] = useState(project.advanceLimitPercent ?? 20.0);
+  const [advancePaidAmount, setAdvancePaidAmount] = useState(project.advancePaidAmount ?? 28500000);
+  const [advanceRecoveredPercent, setAdvanceRecoveredPercent] = useState(project.advanceRecoveredPercent ?? 40.0);
+  const [retentionPercent, setRetentionPercent] = useState(project.retentionPercent ?? 5.0);
   const [saving, setSaving] = useState(false);
+
+  // Live preview calculations
+  const netAdvance = useMemo(() => {
+    const recovered = Math.round((Number(advancePaidAmount) * Number(advanceRecoveredPercent)) / 100);
+    return Math.max(0, Number(advancePaidAmount) - recovered);
+  }, [advancePaidAmount, advanceRecoveredPercent]);
+
+  const paidIpcsSum = useMemo(() => {
+    return (project.ipcs || [])
+      .filter((i) => i.status === 'PAID')
+      .reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+  }, [project.ipcs]);
+
+  const liveTotalDisbursed = paidIpcsSum + netAdvance;
+  const liveFinancialPct = budgetAllocated > 0 ? Math.round((liveTotalDisbursed / budgetAllocated) * 1000) / 10 : 0;
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch(`/api/hub-projects/${project.id}/ipc`, {
-        method: 'POST',
+      const retentionHeldAmount = Math.round(paidIpcsSum * (Number(retentionPercent) / 100));
+      const res = await fetch('/api/hub-projects', {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ipcNumber: num,
-          amount,
-          status,
-          voucherNumber: voucher,
-          paidDate: status === 'PAID' ? new Date().toLocaleDateString('en-GB') : undefined,
+          id: project.id,
+          updates: {
+            budgetAllocated: Number(budgetAllocated) || 0,
+            advanceLimitPercent: Number(advanceLimitPercent) || 0,
+            advancePaidAmount: Number(advancePaidAmount) || 0,
+            advanceRecoveredPercent: Number(advanceRecoveredPercent) || 0,
+            retentionPercent: Number(retentionPercent) || 5.0,
+            retentionHeldAmount,
+          },
         }),
       });
 
-      if (!res.ok) throw new Error('Failed to record IPC');
+      if (!res.ok) throw new Error('Failed to update financial specs');
       const data = await res.json();
-      toast.success('IPC Certificate logged!');
+      toast.success('Financial ledger settings updated! Real-time progress bar recalculated.');
+      onSuccess(data.project);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error';
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
+        <div className="flex items-center justify-between border-b border-portal-line pb-3">
+          <h3 className="font-heading text-base font-bold text-portal-ink flex items-center gap-2">
+            <FileCheck className="h-4 w-4 text-emerald-600" />
+            Edit Financial Ledger & Contract Budget Specs
+          </h3>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-portal-muted hover:bg-portal-input">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="mt-4 space-y-3.5 text-xs">
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">
+              Total Contract Sum / Allocated Budget (LKR)
+            </label>
+            <input
+              type="number"
+              value={budgetAllocated}
+              onChange={(e) => setBudgetAllocated(parseFloat(e.target.value) || 0)}
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold text-portal-ink"
+              required
+            />
+            <p className="mt-0.5 text-[9.5px] text-portal-muted">{formatLkr(budgetAllocated)}</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">
+                Mobilization Advance Paid (LKR)
+              </label>
+              <input
+                type="number"
+                value={advancePaidAmount}
+                onChange={(e) => setAdvancePaidAmount(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold"
+                required
+              />
+              <p className="mt-0.5 text-[9.5px] text-portal-muted">{formatLkr(advancePaidAmount)}</p>
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">
+                Advance Recovered (%)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={advanceRecoveredPercent}
+                onChange={(e) => setAdvanceRecoveredPercent(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold"
+                required
+              />
+              <p className="mt-0.5 text-[9.5px] text-portal-muted">Net Advance: {formatLkr(netAdvance)}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">
+                Advance Limit (%)
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="100"
+                value={advanceLimitPercent}
+                onChange={(e) => setAdvanceLimitPercent(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono"
+                required
+              />
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">
+                Retention Rate (%)
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="20"
+                value={retentionPercent}
+                onChange={(e) => setRetentionPercent(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono"
+                required
+              />
+            </div>
+          </div>
+
+          {/* Real-time calculated preview */}
+          <div className="rounded-xl border border-portal-line bg-portal-canvas/80 p-3 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-portal-ink">
+              <span>Projected Total Disbursed:</span>
+              <span className="font-mono text-emerald-600">{formatLkr(liveTotalDisbursed)} ({liveFinancialPct}%)</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700 flex">
+              <div
+                className="h-full bg-teal-500"
+                style={{ width: `${Math.min(100, (netAdvance / budgetAllocated) * 100)}%` }}
+              />
+              <div
+                className="h-full bg-emerald-600"
+                style={{ width: `${Math.min(100, (paidIpcsSum / budgetAllocated) * 100)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-portal-line pt-4">
+            <button type="button" onClick={onClose} className="h-9 rounded-xl border border-portal-line px-4 font-bold">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-9 rounded-xl bg-emerald-600 px-5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {saving ? 'Updating...' : 'Save Financial Specs'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Helper Component 3: IPC Record & Edit Modal ----------------
+function IPCRecordModal({
+  project,
+  initialIpc,
+  onClose,
+  onSuccess,
+}: {
+  project: HubProject;
+  initialIpc?: IPCEntry | null;
+  onClose: () => void;
+  onSuccess: (p: HubProject) => void;
+}) {
+  const isEdit = !!initialIpc;
+  const [num, setNum] = useState(
+    initialIpc?.ipcNumber ||
+      `IPC #${((project.ipcs || []).length + 1).toString().padStart(2, '0')} (Interim)`
+  );
+  const [amount, setAmount] = useState(initialIpc?.amount || 18500000);
+  const [status, setStatus] = useState<'PAID' | 'UNDER DE REVIEW'>(
+    initialIpc?.status === 'PAID' ? 'PAID' : 'UNDER DE REVIEW'
+  );
+  const [voucher, setVoucher] = useState(initialIpc?.voucherNumber || '#GAL-912');
+  const [voucherImageUrl, setVoucherImageUrl] = useState(initialIpc?.voucherImageUrl || '');
+  const [uploadingVoucher, setUploadingVoucher] = useState(false);
+  const voucherFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [certifiedDate, setCertifiedDate] = useState(
+    initialIpc?.certifiedDate ||
+      new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  );
+  const [verifiedBy, setVerifiedBy] = useState(
+    initialIpc?.verifiedBy || 'Eng. TO J.K. Perera'
+  );
+  const [remarks, setRemarks] = useState(initialIpc?.remarks || '');
+  const [saving, setSaving] = useState(false);
+
+  async function handleVoucherUpload(file: File) {
+    if (!file) return;
+    setUploadingVoucher(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`/api/hub-projects/${project.id}/voucher-upload`, {
+        method: 'POST',
+        body: fd,
+      });
+      if (!res.ok) throw new Error('Voucher upload failed');
+      const data = await res.json();
+      setVoucherImageUrl(data.url);
+      if (!voucher || voucher === '#GAL-912') {
+        setVoucher(`#GAL-VCH-${Date.now().toString().slice(-4)}`);
+      }
+      toast.success('Voucher payment slip uploaded successfully!');
+    } catch {
+      toast.error('Failed to upload voucher image');
+    } finally {
+      setUploadingVoucher(false);
+    }
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const url = `/api/hub-projects/${project.id}/ipc`;
+      const method = isEdit ? 'PUT' : 'POST';
+      const body = isEdit
+        ? {
+            ipcId: initialIpc.id,
+            updates: {
+              ipcNumber: num,
+              amount: Number(amount) || 0,
+              status,
+              certifiedDate,
+              paidDate: status === 'PAID' ? (initialIpc?.paidDate || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })) : undefined,
+              voucherNumber: status === 'PAID' ? voucher : undefined,
+              voucherImageUrl: voucherImageUrl || undefined,
+              verifiedBy,
+              remarks,
+            },
+          }
+        : {
+            ipcNumber: num,
+            amount: Number(amount) || 0,
+            status,
+            certifiedDate,
+            paidDate: status === 'PAID' ? new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : undefined,
+            voucherNumber: status === 'PAID' ? voucher : undefined,
+            voucherImageUrl: voucherImageUrl || undefined,
+            verifiedBy,
+            remarks,
+          };
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (!res.ok) throw new Error(isEdit ? 'Failed to update IPC' : 'Failed to record IPC');
+      const data = await res.json();
+      toast.success(isEdit ? 'IPC Certificate updated!' : 'IPC Certificate logged & disbursed!');
       onSuccess(data.project);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error';
@@ -1654,61 +2695,160 @@ function IPCRecordModal({
       <div className="w-full max-w-md rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
         <div className="flex items-center justify-between border-b border-portal-line pb-3">
           <h3 className="font-heading text-base font-bold text-portal-ink">
-            Record IPC Interim Payment Certificate
+            {isEdit ? 'Edit IPC Interim Payment Certificate' : 'Record IPC Interim Payment Certificate'}
           </h3>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-portal-muted hover:bg-portal-input">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="mt-4 space-y-3 text-xs">
+        <form onSubmit={handleSave} className="mt-4 space-y-3.5 text-xs">
           <div>
-            <label className="font-bold uppercase text-portal-muted">IPC Bill Number / Title</label>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">IPC Reference / Title</label>
             <input
               type="text"
               value={num}
               onChange={(e) => setNum(e.target.value)}
-              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold"
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold text-portal-ink"
               required
             />
           </div>
 
-          <div>
-            <label className="font-bold uppercase text-portal-muted">Certified Amount (LKR)</label>
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold"
-              required
-            />
-            <p className="mt-0.5 text-[10px] text-portal-muted">{formatLkr(amount)}</p>
-          </div>
-
-          <div>
-            <label className="font-bold uppercase text-portal-muted">Payment Status</label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as 'PAID' | 'UNDER DE REVIEW')}
-              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold"
-            >
-              <option value="PAID">PAID</option>
-              <option value="UNDER DE REVIEW">UNDER DE REVIEW</option>
-            </select>
-          </div>
-
-          {status === 'PAID' && (
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-bold uppercase text-portal-muted">Payment Voucher Reference</label>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Certified Amount (LKR)</label>
+              <input
+                type="number"
+                value={amount}
+                onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold text-portal-ink"
+                required
+              />
+              <p className="mt-0.5 text-[9.5px] text-portal-muted">{formatLkr(amount)}</p>
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Certified Date</label>
+              <input
+                type="text"
+                value={certifiedDate}
+                onChange={(e) => setCertifiedDate(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono text-xs"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Payment Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as 'PAID' | 'UNDER DE REVIEW')}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold"
+              >
+                <option value="PAID">PAID</option>
+                <option value="UNDER DE REVIEW">UNDER DE REVIEW</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Payment Voucher Ref</label>
               <input
                 type="text"
                 value={voucher}
                 onChange={(e) => setVoucher(e.target.value)}
-                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold"
+                disabled={status !== 'PAID'}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold disabled:opacity-40"
                 placeholder="#GAL-912"
               />
             </div>
-          )}
+          </div>
+
+          {/* Voucher Receipt Slip Upload */}
+          <div className="rounded-xl border border-dashed border-portal-line bg-portal-canvas/40 p-3">
+            <div className="flex items-center justify-between mb-2">
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px] flex items-center gap-1.5">
+                <ImageIcon className="h-3.5 w-3.5 text-emerald-600" />
+                Voucher / Payment Slip Photo (Optional)
+              </label>
+              {voucherImageUrl && (
+                <button
+                  type="button"
+                  onClick={() => setVoucherImageUrl('')}
+                  className="text-[10px] font-bold text-rose-600 hover:underline"
+                >
+                  Remove Slip
+                </button>
+              )}
+            </div>
+
+            {voucherImageUrl ? (
+              <div className="flex items-center gap-3 rounded-lg border border-portal-line bg-white p-2 dark:bg-portal-surface">
+                <img
+                  src={voucherImageUrl}
+                  alt="Voucher slip"
+                  className="h-14 w-20 rounded object-cover border border-portal-line"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[11px] font-bold text-portal-ink">Voucher Receipt Attached</p>
+                  <p className="font-mono text-[9.5px] text-portal-muted truncate">{voucherImageUrl}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <input
+                  ref={voucherFileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleVoucherUpload(f);
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={uploadingVoucher}
+                  onClick={() => voucherFileInputRef.current?.click()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-portal-line bg-white px-3 text-[11px] font-bold text-portal-ink shadow-sm hover:bg-portal-canvas dark:bg-portal-surface disabled:opacity-50"
+                >
+                  <UploadCloud className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>{uploadingVoucher ? 'Uploading Slip...' : 'Upload Voucher Slip (Image/PDF)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVoucherImageUrl('/districts/galle-thumb.webp');
+                    if (!voucher) setVoucher('#GAL-VCH-882');
+                    toast.success('Sample voucher slip attached!');
+                  }}
+                  className="text-[10px] text-portal-muted hover:text-portal-ink underline font-medium"
+                >
+                  Sample Slip
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Verified By (Engineer / TO)</label>
+            <input
+              type="text"
+              value={verifiedBy}
+              onChange={(e) => setVerifiedBy(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Measurement Valuation Remarks</label>
+            <input
+              type="text"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder="e.g. Concrete crest pour & dowel anchoring certified"
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 text-xs"
+            />
+          </div>
 
           <div className="flex justify-end gap-2 border-t border-portal-line pt-4">
             <button type="button" onClick={onClose} className="h-9 rounded-xl border border-portal-line px-4 font-bold">
@@ -1719,7 +2859,710 @@ function IPCRecordModal({
               disabled={saving}
               className="h-9 rounded-xl bg-emerald-600 px-5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
             >
-              {saving ? 'Logging...' : 'Record IPC Payment'}
+              {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Record IPC Payment'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Helper Component 4: Site Order Modal (Add & Edit) ----------------
+function SiteOrderModal({
+  project,
+  order,
+  onClose,
+  onSuccess,
+}: {
+  project: HubProject;
+  order?: SiteOrderDirective | null;
+  onClose: () => void;
+  onSuccess: (p: HubProject) => void;
+}) {
+  const isEdit = !!order;
+  const [refNo, setRefNo] = useState(
+    order?.referenceNo ||
+      `SP/IRR/${(project.districtSlug || 'GAL').toUpperCase()}/SO/${new Date().getFullYear()}/${(
+        (project.siteOrders || []).length + 1
+      ).toString().padStart(2, '0')}`
+  );
+  const [title, setTitle] = useState(order?.title || '');
+  const [badge, setBadge] = useState<SiteOrderDirective['badge']>(
+    order?.badge || 'ISSUED TO CONTRACTOR'
+  );
+  const [date, setDate] = useState(
+    order?.date ||
+      new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  );
+  const [signatory, setSignatory] = useState(
+    order?.signatory || `Eng. M.D. Senaratne (DE) | Field density test result certified`
+  );
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const url = `/api/hub-projects/${project.id}/site-orders`;
+      const method = isEdit ? 'PUT' : 'POST';
+      const body = isEdit
+        ? { orderId: order.id, updates: { referenceNo: refNo, title, badge, date, signatory } }
+        : { referenceNo: refNo, title, badge, date, signatory };
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (!res.ok) throw new Error(isEdit ? 'Failed to update directive' : 'Failed to add directive');
+      const data = await res.json();
+      toast.success(isEdit ? 'Directive updated!' : 'Directive issued & logged in register!');
+      onSuccess(data.project);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error';
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
+        <div className="flex items-center justify-between border-b border-portal-line pb-3">
+          <h3 className="font-heading text-base font-bold text-portal-ink flex items-center gap-2">
+            <FileText className="h-4 w-4 text-primary-600" />
+            {isEdit ? 'Edit Departmental Directive / Site Order' : 'Issue New Directive / Site Order'}
+          </h3>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-portal-muted hover:bg-portal-input">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="mt-4 space-y-3.5 text-xs">
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Reference Number</label>
+            <input
+              type="text"
+              value={refNo}
+              onChange={(e) => setRefNo(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Classification / Badge</label>
+            <select
+              value={badge}
+              onChange={(e) => setBadge(e.target.value as SiteOrderDirective['badge'])}
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold"
+            >
+              <option value="ISSUED TO CONTRACTOR">ISSUED TO CONTRACTOR</option>
+              <option value="RECEIVED CONTRACTOR">RECEIVED CONTRACTOR</option>
+              <option value="MANDATORY ACTION">MANDATORY ACTION</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Directive Title & Summary</label>
+            <textarea
+              rows={2}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-portal-line bg-portal-input p-2.5 font-medium"
+              placeholder="e.g. Verification of Structural Quality & Compaction Tests"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Date</label>
+              <input
+                type="text"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono"
+                required
+              />
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Signatory / Details</label>
+              <input
+                type="text"
+                value={signatory}
+                onChange={(e) => setSignatory(e.target.value)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3"
+                placeholder="Eng. Name (DE)"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-portal-line pt-4">
+            <button type="button" onClick={onClose} className="h-9 rounded-xl border border-portal-line px-4 font-bold">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-9 rounded-xl bg-slate-900 px-5 font-bold text-white hover:bg-black dark:bg-primary-600 disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Issue Directive'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Helper Component 5: Hydrology & Rain Log Modal ----------------
+function HydrologyModal({
+  project,
+  onClose,
+  onSuccess,
+}: {
+  project: HubProject;
+  onClose: () => void;
+  onSuccess: (p: HubProject) => void;
+}) {
+  const hydro = project.hydrology;
+  const [stationName, setStationName] = useState(
+    hydro?.stationName || `${project.districtName || 'District'} Basin Telemetry Stn #02`
+  );
+  const [riverLevel, setRiverLevel] = useState<number>(hydro?.riverLevelMeters ?? 2.68);
+  const [safeMargin, setSafeMargin] = useState<number>(hydro?.safeMarginMeters ?? 0.82);
+  const [rainDays, setRainDays] = useState<number>(hydro?.rainStoppageDays ?? 6);
+  const [precipitation, setPrecipitation] = useState<number>(hydro?.totalPrecipitationMm ?? 210);
+  const [eotStatus, setEotStatus] = useState(hydro?.eotClaimStatus || 'NO ACTIVE CLAIM');
+  const [eotNote, setEotNote] = useState(
+    hydro?.eotNote ||
+      'Contractor currently deploying additional 4-hour catch-up night shift for radial gate assembly to avoid triggering Extension of Time penalty clauses.'
+  );
+  const [clause, setClause] = useState(hydro?.clauseReference || 'Sec 44.1');
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/hub-projects/${project.id}/hydrology`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stationName,
+          riverLevelMeters: Number(riverLevel) || 0,
+          safeMarginMeters: Number(safeMargin) || 0,
+          rainStoppageDays: Number(rainDays) || 0,
+          totalPrecipitationMm: Number(precipitation) || 0,
+          eotClaimStatus: eotStatus,
+          eotNote,
+          clauseReference: clause,
+        }),
+      });
+
+      if (!res.ok) throw new Error('Failed to update hydrology');
+      const data = await res.json();
+      toast.success('Hydrology & Rain Gauge Log saved!');
+      onSuccess(data.project);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error';
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
+        <div className="flex items-center justify-between border-b border-portal-line pb-3">
+          <div>
+            <h3 className="font-heading text-base font-bold text-portal-ink flex items-center gap-2">
+              <Waves className="h-4 w-4 text-sky-600" />
+              Hydrology & Rain Gauge Telemetry Log
+            </h3>
+            <p className="text-xs text-portal-subtext">Record river water level, precipitation & weather delay</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-portal-muted hover:bg-portal-input">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="mt-4 space-y-4 text-xs">
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Telemetry Station Name</label>
+            <input
+              type="text"
+              value={stationName}
+              onChange={(e) => setStationName(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold text-portal-ink"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">River Gauge Level (m)</label>
+              <input
+                type="number"
+                step="0.01"
+                value={riverLevel}
+                onChange={(e) => setRiverLevel(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold text-portal-ink"
+                required
+              />
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Safe Margin (m)</label>
+              <input
+                type="number"
+                step="0.01"
+                value={safeMargin}
+                onChange={(e) => setSafeMargin(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold text-emerald-700"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Rain Stoppage (Days)</label>
+              <input
+                type="number"
+                value={rainDays}
+                onChange={(e) => setRainDays(parseInt(e.target.value, 10) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold text-rose-600"
+                required
+              />
+            </div>
+            <div>
+              <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Total Precipitation (mm)</label>
+              <input
+                type="number"
+                value={precipitation}
+                onChange={(e) => setPrecipitation(parseFloat(e.target.value) || 0)}
+                className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono font-bold text-portal-ink"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">EOT (Extension of Time) Claim Status</label>
+            <select
+              value={eotStatus}
+              onChange={(e) => setEotStatus(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-bold text-portal-ink"
+            >
+              <option value="NO ACTIVE CLAIM">NO ACTIVE CLAIM</option>
+              <option value="UNDER DE REVIEW">UNDER DE REVIEW</option>
+              <option value="EXTENSION APPROVED">EXTENSION APPROVED</option>
+              <option value="CLAIM REJECTED">CLAIM REJECTED</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">EOT Claim Note / Contractor Remarks</label>
+            <textarea
+              rows={3}
+              value={eotNote}
+              onChange={(e) => setEotNote(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-portal-line bg-portal-input p-2.5 text-xs text-portal-ink font-medium"
+              placeholder="Describe adverse weather impacts, contractor catch-up shifts, or EOT claim reasons..."
+            />
+          </div>
+
+          <div>
+            <label className="font-bold uppercase tracking-wider text-portal-muted text-[10px]">Allowable Weather Clause Reference</label>
+            <input
+              type="text"
+              value={clause}
+              onChange={(e) => setClause(e.target.value)}
+              className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono text-xs"
+              placeholder="e.g. Sec 44.1"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-portal-line pt-4">
+            <button type="button" onClick={onClose} className="h-9 rounded-xl border border-portal-line px-4 font-bold">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-9 rounded-xl bg-sky-600 px-5 font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Hydrology Log'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Helper Component 6: Full Project Details & Metadata Modal ----------------
+function ProjectDetailsModal({
+  project,
+  onClose,
+  onSuccess,
+}: {
+  project: HubProject;
+  onClose: () => void;
+  onSuccess: (p: HubProject) => void;
+}) {
+  const [name, setName] = useState(project.name);
+  const [sinhalaTitle, setSinhalaTitle] = useState(project.sinhalaTitle || '');
+  const [tamilTitle, setTamilTitle] = useState(project.tamilTitle || '');
+  const [code, setCode] = useState(project.code);
+  const [projectType, setProjectType] = useState(project.projectType || 'Irrigation Rehabilitation');
+  const [subDivision, setSubDivision] = useState(project.subDivision || '');
+  const [riverBasin, setRiverBasin] = useState(project.riverBasin || '');
+  const [waterCriticality, setWaterCriticality] = useState(
+    project.waterCriticality || 'HIGH WATER CRITICALITY'
+  );
+  const [status, setStatus] = useState(project.status || 'on_track');
+  const [contractor, setContractor] = useState(project.contractor || '');
+  const [contractorRegNo, setContractorRegNo] = useState(project.contractorRegNo || '');
+  const [engineer, setEngineer] = useState(project.engineer || '');
+  const [assignedTO, setAssignedTO] = useState(project.assignedTO || '');
+  const [budgetAllocated, setBudgetAllocated] = useState(project.budgetAllocated || 0);
+  const [targetProgress, setTargetProgress] = useState(
+    project.targetProgress ?? project.targetPhysicalProgress ?? 68.5
+  );
+  const [advancePaidAmount, setAdvancePaidAmount] = useState(project.advancePaidAmount ?? 28500000);
+  const [advanceRecoveredPercent, setAdvanceRecoveredPercent] = useState(
+    project.advanceRecoveredPercent ?? 40.0
+  );
+  const [startDate, setStartDate] = useState(project.startDate || '2026-01-15');
+  const [endDate, setEndDate] = useState(project.endDate || '2026-11-30');
+  const [scheduleRevision, setScheduleRevision] = useState(
+    project.scheduleRevision || 'Rev 0 | Nil Cost Overrun'
+  );
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/hub-projects', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: project.id,
+          updates: {
+            name,
+            sinhalaTitle,
+            tamilTitle,
+            code,
+            projectType,
+            subDivision,
+            riverBasin,
+            waterCriticality,
+            status,
+            contractor,
+            contractorRegNo,
+            engineer,
+            assignedTO,
+            budgetAllocated: Number(budgetAllocated) || 0,
+            targetProgress: Number(targetProgress) || 0,
+            targetPhysicalProgress: Number(targetProgress) || 0,
+            advancePaidAmount: Number(advancePaidAmount) || 0,
+            advanceRecoveredPercent: Number(advanceRecoveredPercent) || 0,
+            startDate,
+            endDate,
+            scheduleRevision,
+            scheduleWindow: `${startDate} - ${endDate}`,
+          },
+        }),
+      });
+
+      if (!res.ok) throw new Error('Failed to update project details');
+      const data = await res.json();
+      toast.success('Project specifications, metadata & budget updated!');
+      onSuccess(data.project);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error updating project';
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-portal-line bg-white p-6 shadow-2xl dark:bg-portal-surface">
+        <div className="flex items-center justify-between border-b border-portal-line pb-3">
+          <div>
+            <h3 className="font-heading text-base font-bold text-portal-ink flex items-center gap-2">
+              <Pencil className="h-4 w-4 text-primary-600" />
+              Edit Project Specifications, Metadata & Schedule
+            </h3>
+            <p className="text-xs text-portal-subtext">
+              Configure engineering details, trilingual titles, personnel, contractors, and budget
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-portal-muted hover:bg-portal-input">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="mt-4 space-y-4 text-xs">
+          {/* Section 1: Trilingual Titles */}
+          <div className="rounded-xl border border-portal-line bg-portal-canvas/40 p-4 space-y-3">
+            <h4 className="font-bold text-portal-ink text-xs uppercase tracking-wider">
+              Project Titles (Trilingual) & Identification
+            </h4>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="text-[10px] uppercase font-bold text-portal-muted">English Project Title</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-bold text-portal-ink text-xs"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Project Code</label>
+                <input
+                  type="text"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-mono font-bold"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Sinhala Title (සිංහල නාමය)</label>
+                <input
+                  type="text"
+                  value={sinhalaTitle}
+                  onChange={(e) => setSinhalaTitle(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 text-xs"
+                  placeholder="e.g. බද්දේගම අමුණ ප්‍රතිසංස්කරණය..."
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Tamil Title (தமிழ் தலைப்பு)</label>
+                <input
+                  type="text"
+                  value={tamilTitle}
+                  onChange={(e) => setTamilTitle(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 text-xs"
+                  placeholder="e.g. பத்தேகம அணைக்கட்டு புனரமைப்பு..."
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Project Type / Scheme</label>
+                <input
+                  type="text"
+                  value={projectType}
+                  onChange={(e) => setProjectType(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-medium"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Water Criticality Priority</label>
+                <select
+                  value={waterCriticality}
+                  onChange={(e) => setWaterCriticality(e.target.value as any)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-bold"
+                >
+                  <option value="HIGH WATER CRITICALITY">HIGH WATER CRITICALITY</option>
+                  <option value="MODERATE CRITICALITY">MODERATE CRITICALITY</option>
+                  <option value="NORMAL SEASONAL">NORMAL SEASONAL</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Operational Status</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as any)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-bold"
+                >
+                  <option value="on_track">On Track</option>
+                  <option value="delayed">Delayed</option>
+                  <option value="near_completion">Near Completion</option>
+                  <option value="monitoring">Monitoring</option>
+                  <option value="on_hold">On Hold</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: District, Basin, Contractor & Personnel */}
+          <div className="rounded-xl border border-portal-line bg-portal-canvas/40 p-4 space-y-3">
+            <h4 className="font-bold text-portal-ink text-xs uppercase tracking-wider">
+              Location, Contractor & Assigned Personnel
+            </h4>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Sub-Division</label>
+                <input
+                  type="text"
+                  value={subDivision}
+                  onChange={(e) => setSubDivision(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3"
+                  placeholder="e.g. Baddegama Sub-Div"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">River Basin / Telemetry</label>
+                <input
+                  type="text"
+                  value={riverBasin}
+                  onChange={(e) => setRiverBasin(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3"
+                  placeholder="e.g. Gin Ganga Basin #44"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Civil Contractor Name</label>
+                <input
+                  type="text"
+                  value={contractor}
+                  onChange={(e) => setContractor(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-bold"
+                  placeholder="e.g. Ceylon Infra Works Ltd"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Contractor Reg & Agreement No</label>
+                <input
+                  type="text"
+                  value={contractorRegNo}
+                  onChange={(e) => setContractorRegNo(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-mono text-[11px]"
+                  placeholder="e.g. C1 / AGR/GAL/2026/04"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Lead District Engineer (DE)</label>
+                <input
+                  type="text"
+                  value={engineer}
+                  onChange={(e) => setEngineer(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3"
+                  placeholder="e.g. Eng. M.D. Senaratne (DE)"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Assigned Technical Officer (TO)</label>
+                <input
+                  type="text"
+                  value={assignedTO}
+                  onChange={(e) => setAssignedTO(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3"
+                  placeholder="e.g. TO: J.K. Perera (ENG-TO-7104)"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Schedule Window & Budget */}
+          <div className="rounded-xl border border-portal-line bg-portal-canvas/40 p-4 space-y-3">
+            <h4 className="font-bold text-portal-ink text-xs uppercase tracking-wider">
+              Schedule Window & Financial Allocation
+            </h4>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Contract Start Date</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-mono"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Contract End Date</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-mono"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Schedule Revision Tag</label>
+                <input
+                  type="text"
+                  value={scheduleRevision}
+                  onChange={(e) => setScheduleRevision(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 text-xs"
+                  placeholder="e.g. Rev 0 | Nil Cost Overrun"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <div className="sm:col-span-2">
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Total Budget Allocated (LKR)</label>
+                <input
+                  type="number"
+                  value={budgetAllocated}
+                  onChange={(e) => setBudgetAllocated(parseFloat(e.target.value) || 0)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-mono font-bold"
+                  required
+                />
+                <p className="mt-0.5 text-[9.5px] text-portal-muted">{formatLkr(budgetAllocated)}</p>
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Target Physical %</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={targetProgress}
+                  onChange={(e) => setTargetProgress(parseFloat(e.target.value) || 0)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase font-bold text-portal-muted">Advance Paid (LKR)</label>
+                <input
+                  type="number"
+                  value={advancePaidAmount}
+                  onChange={(e) => setAdvancePaidAmount(parseFloat(e.target.value) || 0)}
+                  className="mt-1 h-9 w-full rounded-lg border border-portal-line bg-white px-3 font-mono font-bold"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-portal-line pt-4">
+            <button type="button" onClick={onClose} className="h-9 rounded-xl border border-portal-line px-4 font-bold">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-9 rounded-xl bg-primary-600 px-5 font-bold text-white hover:bg-primary-700 disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Specifications & Data'}
             </button>
           </div>
         </form>

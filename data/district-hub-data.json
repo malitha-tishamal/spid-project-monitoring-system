@@ -7,16 +7,16 @@
       "title": "Galle District Office",
       "leadEngineer": "Eng. M.D. Senaratne (DE)",
       "createdBy": "PD",
-      "activeSchemesCount": 48,
-      "activeSchemesText": "48 Schemes Active",
+      "activeSchemesCount": 4,
+      "activeSchemesText": "4 Schemes Active",
       "bannerCaption": "Gin Ganga Basin & Coastal Drainage Division",
       "coverImageUrl": "/districts/galle-thumb.webp",
       "capitalAllocation": "Rs. 620.5M",
-      "physicalFinancial": "64.2% / 58.0%",
-      "physicalPct": 64.2,
-      "financialPct": 58,
-      "milestoneCompletion": 64.2,
-      "milestoneText": "64.2% Actual",
+      "physicalFinancial": "62.4% / 63.4%",
+      "physicalPct": 62.4,
+      "financialPct": 63.4,
+      "milestoneCompletion": 62.4,
+      "milestoneText": "62.4% Actual",
       "alert": {
         "text": "2 Schemes Delayed (Import Gates & Desilting)",
         "type": "delayed"
@@ -27,7 +27,7 @@
       ],
       "buttonText": "Enter Galle Project Register",
       "buttonTone": "navy",
-      "updatedAt": "2026-11-16T05:34:38.584Z"
+      "updatedAt": "2026-11-16T08:03:07.291Z"
     },
     {
       "id": "matara",
@@ -132,16 +132,16 @@
       "title": "2026 Annual Development Programme",
       "description": "Priority Irrigation Schemes, Anicut Upgrades & Salinity Barrier Rehabilitation - 2026",
       "coverImageUrl": "/districts/galle-thumb.webp",
-      "schemesCount": 10,
+      "schemesCount": 1,
       "activeCount": 10,
       "allocatedBudget": "Rs. 190.0M",
       "utilisedBudget": "Rs. 42.1M",
-      "physicalProgress": 24.5,
-      "financialProgress": 22.1,
+      "physicalProgress": 24,
+      "financialProgress": 28,
       "status": "active",
       "createdBy": "PD",
       "createdAt": "2026-01-05T00:00:00.000Z",
-      "updatedAt": "2026-11-16T05:34:38.584Z"
+      "updatedAt": "2026-11-16T08:03:07.291Z"
     },
     {
       "id": "yr-matara-2024",
@@ -333,16 +333,16 @@
       "engineer": "Eng. M.D. Senaratne (DE)",
       "projectType": "Irrigation",
       "budgetAllocated": 110000000,
-      "budgetUtilised": 26400000,
+      "budgetUtilised": 30800000,
       "physicalProgress": 24,
-      "financialProgress": 24,
+      "financialProgress": 28,
       "status": "on_track",
       "startDate": "2026-01-10",
       "endDate": "2026-12-31",
       "coverPhotoUrl": "/districts/galle-thumb.webp",
       "keyMilestone": "Sheet pile driving and cofferdam dewatering",
       "remarks": "Site mobilization completed, materials delivered",
-      "updatedAt": "2026-11-16T07:22:42.045Z",
+      "updatedAt": "2026-11-16T08:07:43.298Z",
       "createdAt": "2026-01-05T00:00:00.000Z",
       "sinhalaTitle": "Madu Ganga Estuary Salt Barrier Upgrade - දකුණු පළාත් වාරිමාර්ග සංවර්ධන ව්‍යාපෘතිය",
       "tamilTitle": "Madu Ganga Estuary Salt Barrier Upgrade - நீர்ப்பாசன புனரமைப்பு திட்டம்",
@@ -359,7 +359,7 @@
       "advancePaidAmount": 28500000,
       "advanceRecoveredPercent": 40,
       "retentionPercent": 5,
-      "retentionHeldAmount": 4132500,
+      "retentionHeldAmount": 1540000,
       "boqComponents": [
         {
           "id": "boq-prj-gal-26-001-1",
@@ -412,15 +412,6 @@
           "voucherNumber": "#GAL-412",
           "verifiedBy": "Eng. M.D. Senaratne (DE)",
           "remarks": "Initial mobilization & foundation certification"
-        },
-        {
-          "id": "ipc-prj-gal-26-001-2",
-          "ipcNumber": "IPC #02 (Interim)",
-          "status": "UNDER DE REVIEW",
-          "certifiedDate": "28 Feb 2026",
-          "amount": 16500000,
-          "verifiedBy": "Eng. M.D. Senaratne (DE)",
-          "remarks": "Mid-term structural progress interim valuation"
         }
       ],
       "siteOrders": [
@@ -454,7 +445,7 @@
           "id": "c-2",
           "title": "Performance Security Bond",
           "referenceNo": "Exp: 31/12/2026",
-          "status": "active"
+          "status": "pending"
         },
         {
           "id": "c-3",
@@ -521,7 +512,10 @@
         "eotClaimStatus": "NO ACTIVE CLAIM",
         "eotNote": "Contractor currently deploying additional 4-hour catch-up night shift for radial gate assembly to avoid triggering Extension of Time penalty clauses.",
         "clauseReference": "Sec 44.1"
-      }
+      },
+      "scheduleRevision": "Rev 0 | Nil Cost Overrun",
+      "targetProgress": 68.5,
+      "lastUpdatedBy": "K. Jayasuriya (Provincial Director)"
     },
     {
       "id": "prj-mat-25-001",

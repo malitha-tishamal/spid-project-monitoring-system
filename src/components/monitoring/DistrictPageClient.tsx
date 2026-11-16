@@ -61,8 +61,8 @@ export function DistrictPageClient({
   const searchParams = useSearchParams();
   const initialYearParam = searchParams.get('year');
 
-  const canManage = isAdminRole(user.role);
-  // TO can view cards and schemes, and perform data entry
+  // PD, Admin, and TO have management permissions for year cards, schemes, and data
+  const canManage = isAdminRole(user.role) || user.role === 'technical_officer';
   const isTO = user.role === 'technical_officer';
 
   // Year cards state
@@ -168,7 +168,59 @@ export function DistrictPageClient({
     }
   }
 
-  // New project form state
+  // Scheme Photo upload state
+  const [uploadingProjImg, setUploadingProjImg] = useState(false);
+  const [projImgProgress, setProjImgProgress] = useState(0);
+  const editProjFileRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleProjectPhotoUpload(file: File) {
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please upload an image file (JPG, PNG, WebP)');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image size must be less than 10MB');
+      return;
+    }
+
+    setUploadingProjImg(true);
+    setProjImgProgress(20);
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const timer = setInterval(() => {
+      setProjImgProgress((p) => (p >= 85 ? p : p + 25));
+    }, 150);
+
+    try {
+      const res = await fetch('/api/district-cards/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      clearInterval(timer);
+      setProjImgProgress(100);
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Upload failed');
+      }
+
+      const data = await res.json();
+      if (editProject) {
+        setEditProject({ ...editProject, coverPhotoUrl: data.url });
+      }
+      toast.success('Scheme banner photo uploaded!');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error uploading image';
+      toast.error(msg);
+    } finally {
+      setTimeout(() => {
+        setUploadingProjImg(false);
+        setProjImgProgress(0);
+      }, 500);
+    }
+  }
   const [newProjName, setNewProjName] = useState('');
   const [newProjCode, setNewProjCode] = useState('');
   const [newProjContractor, setNewProjContractor] = useState('');
@@ -984,42 +1036,38 @@ export function DistrictPageClient({
                 </Link>
 
                 {/* Card Action Buttons */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-portal-line p-3.5 bg-portal-canvas/40">
-                  <div className="flex items-center gap-1">
-                    {/* Data Entry button for TO / Admin / PD */}
-                    <button
-                      type="button"
-                      onClick={() => openDataEntryModal(proj)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700"
-                    >
-                      <PencilLine className="h-3.5 w-3.5" /> Data Entry
-                    </button>
-
-                    <Link
-                      href={`${basePath}/overview/projects/${proj.id}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-portal-line bg-white px-2.5 text-[11px] font-bold text-portal-ink hover:bg-portal-input dark:bg-portal-surface"
-                    >
-                      Details
-                    </Link>
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-portal-line p-3 bg-portal-canvas/40">
+                  <Link
+                    href={`${basePath}/overview/projects/${proj.id}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-portal-line bg-white px-3 text-[11px] font-bold text-portal-ink shadow-sm hover:bg-portal-input dark:bg-portal-surface"
+                  >
+                    <span>View Dossier & Progress</span>
+                    <ArrowRight className="h-3 w-3 text-primary-600" />
+                  </Link>
 
                   {canManage && (
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setEditProject({ ...proj })}
-                        title="Edit Project Details"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditProject({ ...proj });
+                        }}
+                        title="Edit Scheme & Banner Photo"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-100 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                       >
-                        <Pencil className="h-3 w-3" />
+                        <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeleteProjectId(proj.id)}
-                        title="Delete Project"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-danger-600 hover:bg-danger-50 dark:border-slate-700 dark:bg-slate-800"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteProjectId(proj.id);
+                        }}
+                        title="Delete Scheme"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-danger-600 shadow-sm hover:bg-danger-50 dark:border-slate-700 dark:bg-slate-800"
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   )}
@@ -1101,19 +1149,12 @@ export function DistrictPageClient({
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openDataEntryModal(proj)}
-                          className="inline-flex h-7 items-center gap-1 rounded bg-emerald-600 px-2.5 text-[10.5px] font-bold text-white hover:bg-emerald-700"
-                        >
-                          <PencilLine className="h-3 w-3" /> Data Entry
-                        </button>
-
                         <Link
                           href={`${basePath}/overview/projects/${proj.id}`}
-                          className="inline-flex h-7 items-center rounded border border-portal-line bg-white px-2.5 text-[10.5px] font-bold text-portal-ink hover:bg-portal-input dark:bg-portal-surface"
+                          className="inline-flex h-7 items-center gap-1 rounded-lg border border-portal-line bg-white px-2.5 text-[10.5px] font-bold text-portal-ink hover:bg-portal-input dark:bg-portal-surface"
                         >
-                          View
+                          <span>View Dossier</span>
+                          <ArrowRight className="h-3 w-3 text-primary-600" />
                         </Link>
 
                         {canManage && (
@@ -2009,6 +2050,110 @@ export function DistrictPageClient({
                     <option value="delayed">Delayed</option>
                     <option value="on_hold">On Hold</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Scheme Banner Photo Upload */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-portal-muted">
+                    Scheme Banner Photo / Cover
+                  </label>
+                  {editProject.coverPhotoUrl && (
+                    <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      Photo Active ✓
+                    </span>
+                  )}
+                </div>
+
+                {/* Upload & Drop area */}
+                <div
+                  onClick={() => editProjFileRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) void handleProjectPhotoUpload(file);
+                  }}
+                  className="mt-1.5 flex aspect-[16/7] w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary-300 bg-portal-canvas/50 p-2.5 text-center transition-all hover:border-primary-500 hover:bg-primary-50/40 dark:border-portal-line dark:hover:bg-primary-950/20"
+                >
+                  {editProject.coverPhotoUrl ? (
+                    <div className="relative h-full w-full overflow-hidden rounded-lg">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={editProject.coverPhotoUrl}
+                        alt="Scheme Banner Preview"
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity hover:opacity-100">
+                        <span className="rounded-lg bg-black/80 px-3 py-1 text-xs font-bold text-white backdrop-blur-sm">
+                          Click or drop to replace banner
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1 text-portal-muted">
+                      <UploadCloud className="h-7 w-7 text-primary-600" />
+                      <p className="text-xs font-bold text-portal-ink">
+                        Click to upload scheme banner or drag & drop
+                      </p>
+                      <p className="text-[10.5px] text-portal-muted">
+                        JPG, PNG, WebP up to 10MB
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <input
+                  ref={editProjFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleProjectPhotoUpload(f);
+                  }}
+                />
+
+                {/* Upload progress indicator */}
+                {uploadingProjImg && (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-primary-600">
+                      <span className="flex items-center gap-1">
+                        <Camera className="h-3.5 w-3.5 animate-pulse" />
+                        Uploading banner photo...
+                      </span>
+                      <span className="font-mono">{projImgProgress}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                      <div
+                        className="h-full bg-primary-600 transition-all duration-200"
+                        style={{ width: `${projImgProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Quick Presets */}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-portal-muted">Presets:</span>
+                  {DEFAULT_PRESET_IMAGES.map((p) => (
+                    <button
+                      key={p.url}
+                      type="button"
+                      onClick={() =>
+                        setEditProject({ ...editProject, coverPhotoUrl: p.url })
+                      }
+                      className={cn(
+                        'rounded border px-2 py-0.5 text-[10px] font-bold transition-colors',
+                        editProject.coverPhotoUrl === p.url
+                          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300'
+                          : 'border-portal-line bg-portal-canvas text-portal-ink hover:bg-portal-input'
+                      )}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 

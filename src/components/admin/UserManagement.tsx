@@ -716,7 +716,7 @@ export function UserManagement({
                       >
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <Avatar name={profile.fullName} url={null} size={36} />
+                            <Avatar name={profile.fullName} url={profile.avatarUrl} size={36} />
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <p className="font-bold text-portal-ink">{profile.fullName}</p>

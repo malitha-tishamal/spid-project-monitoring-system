@@ -10,6 +10,7 @@ import {
   type DemoProfile,
 } from '@/lib/demo/store';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { avatarPublicUrl } from '@/lib/supabase/storage';
 
 export type PortalProfile = {
   id: string;
@@ -31,6 +32,7 @@ export type PortalProfile = {
   updatedAt: string;
   deletedAt: string | null;
   emailVerified: boolean;
+  avatarUrl?: string | null;
 };
 
 export type AuditRow = {
@@ -65,6 +67,7 @@ function fromDemo(profile: DemoProfile): PortalProfile {
     updatedAt: profile.updatedAt,
     deletedAt: profile.deletedAt,
     emailVerified: profile.emailVerified,
+    avatarUrl: null,
   };
 }
 
@@ -100,7 +103,7 @@ function isMissingColumnError(error: { message?: string } | null): boolean {
   return Boolean(error?.message?.includes('does not exist'));
 }
 
-function fromRow(row: ProfileRow): PortalProfile {
+function fromRow(row: ProfileRow, avatarUrl?: string | null): PortalProfile {
   return {
     id: row.id,
     email: row.email,
@@ -121,6 +124,7 @@ function fromRow(row: ProfileRow): PortalProfile {
     updatedAt: row.updated_at ?? row.created_at,
     deletedAt: row.deleted_at ?? null,
     emailVerified: Boolean(row.email_verified_at),
+    avatarUrl: avatarUrl ?? null,
   };
 }
 
@@ -158,7 +162,23 @@ export async function listPortalProfiles(): Promise<PortalProfile[]> {
     rows = retry.error ? null : (retry.data as ProfileRow[]);
   }
   if (!rows) return [];
-  return rows.map(fromRow);
+
+  const avatarMap = new Map<string, string | null>();
+  try {
+    const { data: usersData } = await admin.auth.admin.listUsers();
+    if (usersData?.users) {
+      for (const u of usersData.users) {
+        const meta = u.user_metadata as Record<string, unknown> | undefined;
+        if (typeof meta?.avatar_path === 'string') {
+          avatarMap.set(u.id, avatarPublicUrl(meta.avatar_path));
+        }
+      }
+    }
+  } catch {
+    // Ignore error
+  }
+
+  return rows.map((r) => fromRow(r, avatarMap.get(r.id)));
 }
 
 export async function getPortalProfileByEmail(email: string): Promise<PortalProfile | null> {

@@ -69,6 +69,7 @@ export type IPCEntry = {
   amount: number; // e.g. 24150000
   paidDate?: string; // e.g. "12 Feb 2026"
   voucherNumber?: string; // e.g. "#GAL-772"
+  voucherImageUrl?: string; // Uploaded voucher / bank receipt slip
   verifiedBy?: string; // e.g. "TO J.K. Perera"
   remarks?: string;
 };
@@ -80,7 +81,7 @@ export type SiteOrderDirective = {
   title: string;
   date: string;
   signatory: string;
-  detail: string;
+  detail?: string;
 };
 
 export type ComplianceCheckItem = {
@@ -147,6 +148,8 @@ export type HubProject = {
   assignedTO?: string;
   scheduleWindow?: string;
   targetPhysicalProgress?: number;
+  targetProgress?: number;
+  scheduleRevision?: string;
   totalContractDays?: number;
   daysElapsed?: number;
   advanceLimitPercent?: number;
@@ -1214,7 +1217,9 @@ export function ensureProjectDossier(p: HubProject): HubProject {
     contractorRegNo: p.contractorRegNo || (isBaddegama ? 'C1 / AGR/GAL/2026/04' : `C2 / AGR/${p.districtSlug.toUpperCase()}/2026`),
     assignedTO: p.assignedTO || 'TO: J.K. Perera (ENG-TO-7104)',
     scheduleWindow: p.scheduleWindow || `${p.startDate} - ${p.endDate}`,
+    scheduleRevision: p.scheduleRevision || 'Rev 0 | Nil Cost Overrun',
     targetPhysicalProgress: p.targetPhysicalProgress ?? 68.5,
+    targetProgress: p.targetProgress ?? p.targetPhysicalProgress ?? 68.5,
     totalContractDays: p.totalContractDays ?? 320,
     daysElapsed: p.daysElapsed ?? 148,
     advanceLimitPercent: p.advanceLimitPercent ?? 20.0,
@@ -1272,6 +1277,53 @@ export function getHubProjectById(id: string): HubProject | null {
 
 // ---------------- Dynamic Mutations for Project Engineering Dossier ----------------
 
+function recalculateYearAndDistrictStats(
+  store: StoreData,
+  districtSlug?: string,
+  year?: number
+) {
+  if (!districtSlug) return;
+  const dSlug = districtSlug.toLowerCase();
+
+  // Recalculate year card average progress
+  if (year !== undefined) {
+    const yearProjects = store.projects.filter(
+      (p) => p.districtSlug.toLowerCase() === dSlug && p.year === year
+    );
+    const yearCard = store.yearCards.find(
+      (y) => y.districtSlug.toLowerCase() === dSlug && y.year === year
+    );
+    if (yearCard && yearProjects.length > 0) {
+      const avgPhys = yearProjects.reduce((s, p) => s + (Number(p.physicalProgress) || 0), 0) / yearProjects.length;
+      const avgFin = yearProjects.reduce((s, p) => s + (Number(p.financialProgress) || 0), 0) / yearProjects.length;
+      yearCard.physicalProgress = Math.round(avgPhys * 10) / 10;
+      yearCard.financialProgress = Math.round(avgFin * 10) / 10;
+      yearCard.schemesCount = yearProjects.length;
+      yearCard.updatedAt = new Date().toISOString();
+    }
+  }
+
+  // Recalculate district card stats
+  const distProjects = store.projects.filter(
+    (p) => p.districtSlug.toLowerCase() === dSlug
+  );
+  const distCard = store.districtCards.find(
+    (d) => d.slug.toLowerCase() === dSlug
+  );
+  if (distCard && distProjects.length > 0) {
+    const avgPhys = distProjects.reduce((s, p) => s + (Number(p.physicalProgress) || 0), 0) / distProjects.length;
+    const avgFin = distProjects.reduce((s, p) => s + (Number(p.financialProgress) || 0), 0) / distProjects.length;
+    distCard.physicalPct = Math.round(avgPhys * 10) / 10;
+    distCard.financialPct = Math.round(avgFin * 10) / 10;
+    distCard.physicalFinancial = `${distCard.physicalPct}% / ${distCard.financialPct}%`;
+    distCard.milestoneCompletion = distCard.physicalPct;
+    distCard.milestoneText = `${distCard.physicalPct}% Actual`;
+    distCard.activeSchemesCount = distProjects.length;
+    distCard.activeSchemesText = `${distProjects.length} Schemes Active`;
+    distCard.updatedAt = new Date().toISOString();
+  }
+}
+
 export function updateProjectBOQ(
   projectId: string,
   boqComponents: BOQComponent[],
@@ -1322,6 +1374,7 @@ export function updateProjectBOQ(
     });
   }
 
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
   writeStore(store);
   return updated;
 }
@@ -1348,13 +1401,18 @@ export function addProjectIPC(
     .filter((i) => i.status === 'PAID')
     .reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
 
-  const budgetUtilised = paidIPCAmount;
+  const advancePaid = current.advancePaidAmount ?? 28500000;
+  const advanceRecovered = Math.round((advancePaid * (current.advanceRecoveredPercent ?? 40)) / 100);
+  const netAdvance = Math.max(0, advancePaid - advanceRecovered);
+  const totalDisbursed = paidIPCAmount + netAdvance;
+
+  const budgetUtilised = totalDisbursed;
   const financialProgress =
     current.budgetAllocated > 0
-      ? Math.round((budgetUtilised / current.budgetAllocated) * 1000) / 10
+      ? Math.round((totalDisbursed / current.budgetAllocated) * 1000) / 10
       : 0;
 
-  const retentionHeldAmount = Math.round(paidIPCAmount * 0.05);
+  const retentionHeldAmount = Math.round(paidIPCAmount * ((current.retentionPercent ?? 5.0) / 100));
 
   const updated: HubProject = {
     ...current,
@@ -1367,6 +1425,7 @@ export function addProjectIPC(
   };
 
   store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
   writeStore(store);
   return updated;
 }
@@ -1392,6 +1451,155 @@ export function addProjectSiteOrder(
   };
 
   store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
+  writeStore(store);
+  return updated;
+}
+
+export function updateProjectSiteOrder(
+  projectId: string,
+  orderId: string,
+  updates: Partial<SiteOrderDirective>
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const siteOrders = (current.siteOrders || []).map((o) => {
+    if (o.id === orderId) {
+      return { ...o, ...updates };
+    }
+    return o;
+  });
+
+  const updated: HubProject = {
+    ...current,
+    siteOrders,
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
+  writeStore(store);
+  return updated;
+}
+
+export function deleteProjectSiteOrder(
+  projectId: string,
+  orderId: string
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const siteOrders = (current.siteOrders || []).filter((o) => o.id !== orderId);
+
+  const updated: HubProject = {
+    ...current,
+    siteOrders,
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
+  writeStore(store);
+  return updated;
+}
+
+export function updateProjectIPC(
+  projectId: string,
+  ipcId: string,
+  updates: Partial<IPCEntry>,
+  submittedBy?: { name: string; role: string }
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const ipcs = (current.ipcs || []).map((ipc) => {
+    if (ipc.id === ipcId) {
+      return { ...ipc, ...updates };
+    }
+    return ipc;
+  });
+
+  const paidIPCAmount = ipcs
+    .filter((i) => i.status === 'PAID')
+    .reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+
+  const advancePaid = current.advancePaidAmount ?? 28500000;
+  const advanceRecovered = Math.round((advancePaid * (current.advanceRecoveredPercent ?? 40)) / 100);
+  const netAdvance = Math.max(0, advancePaid - advanceRecovered);
+  const totalDisbursed = paidIPCAmount + netAdvance;
+
+  const budgetUtilised = totalDisbursed;
+  const financialProgress =
+    current.budgetAllocated > 0
+      ? Math.round((totalDisbursed / current.budgetAllocated) * 1000) / 10
+      : 0;
+
+  const retentionHeldAmount = Math.round(paidIPCAmount * ((current.retentionPercent ?? 5.0) / 100));
+
+  const updated: HubProject = {
+    ...current,
+    ipcs,
+    budgetUtilised,
+    financialProgress,
+    retentionHeldAmount,
+    updatedAt: new Date().toISOString(),
+    lastUpdatedBy: submittedBy ? `${submittedBy.name} (${submittedBy.role})` : current.lastUpdatedBy,
+  };
+
+  store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
+  writeStore(store);
+  return updated;
+}
+
+export function deleteProjectIPC(
+  projectId: string,
+  ipcId: string,
+  submittedBy?: { name: string; role: string }
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const ipcs = (current.ipcs || []).filter((ipc) => ipc.id !== ipcId);
+
+  const paidIPCAmount = ipcs
+    .filter((i) => i.status === 'PAID')
+    .reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+
+  const advancePaid = current.advancePaidAmount ?? 28500000;
+  const advanceRecovered = Math.round((advancePaid * (current.advanceRecoveredPercent ?? 40)) / 100);
+  const netAdvance = Math.max(0, advancePaid - advanceRecovered);
+  const totalDisbursed = paidIPCAmount + netAdvance;
+
+  const budgetUtilised = totalDisbursed;
+  const financialProgress =
+    current.budgetAllocated > 0
+      ? Math.round((totalDisbursed / current.budgetAllocated) * 1000) / 10
+      : 0;
+
+  const retentionHeldAmount = Math.round(paidIPCAmount * ((current.retentionPercent ?? 5.0) / 100));
+
+  const updated: HubProject = {
+    ...current,
+    ipcs,
+    budgetUtilised,
+    financialProgress,
+    retentionHeldAmount,
+    updatedAt: new Date().toISOString(),
+    lastUpdatedBy: submittedBy ? `${submittedBy.name} (${submittedBy.role})` : current.lastUpdatedBy,
+  };
+
+  store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
   writeStore(store);
   return updated;
 }
@@ -1417,6 +1625,7 @@ export function updateProjectHydrology(
   };
 
   store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
   writeStore(store);
   return updated;
 }
@@ -1447,6 +1656,7 @@ export function toggleProjectCompliance(
   };
 
   store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
   writeStore(store);
   return updated;
 }
@@ -1473,6 +1683,7 @@ export function addProjectInspectionPhoto(
   };
 
   store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
   writeStore(store);
   return updated;
 }
@@ -1562,6 +1773,7 @@ export function updateHubProject(id: string, updates: Partial<HubProject>): HubP
   };
 
   store.projects[index] = updated;
+  recalculateYearAndDistrictStats(store, updated.districtSlug, updated.year);
   writeStore(store);
   return updated;
 }
