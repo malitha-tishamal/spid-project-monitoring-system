@@ -17,16 +17,20 @@ export async function GET(request: Request) {
   return NextResponse.json({ cards });
 }
 
+function canManageCards(role: string): boolean {
+  return isAdminRole(role as any) || role === 'technical_officer';
+}
+
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Only PD and Admin can add year cards
-  if (!isAdminRole(user.role)) {
+  // PD, Admin, and TO can add year cards
+  if (!canManageCards(user.role)) {
     return NextResponse.json(
-      { error: 'Forbidden: Only Provincial Director and Administrators can add year cards' },
+      { error: 'Forbidden: Insufficient permissions to add year cards' },
       { status: 403 }
     );
   }
@@ -47,7 +51,7 @@ export async function POST(request: Request) {
       coverImageUrl,
       allocatedBudget,
       schemesCount: schemesCount ? Number(schemesCount) : undefined,
-      createdBy: user.role === 'provincial_director' ? 'PD' : 'Admin',
+      createdBy: user.role === 'provincial_director' ? 'PD' : user.role === 'technical_officer' ? 'TO' : 'Admin',
     });
 
     return NextResponse.json({ ok: true, card: created }, { status: 201 });
@@ -63,9 +67,9 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (!isAdminRole(user.role)) {
+  if (!canManageCards(user.role)) {
     return NextResponse.json(
-      { error: 'Forbidden: Only Provincial Director and Administrators can edit year cards' },
+      { error: 'Forbidden: Insufficient permissions to edit year cards' },
       { status: 403 }
     );
   }
@@ -95,9 +99,9 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (!isAdminRole(user.role)) {
+  if (!canManageCards(user.role)) {
     return NextResponse.json(
-      { error: 'Forbidden: Only Provincial Director and Administrators can delete year cards' },
+      { error: 'Forbidden: Insufficient permissions to delete year cards' },
       { status: 403 }
     );
   }

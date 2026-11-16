@@ -16,9 +16,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (!isAdminRole(user.role)) {
+  if (!isAdminRole(user.role) && user.role !== 'technical_officer') {
     return NextResponse.json(
-      { error: 'Forbidden: Only Provincial Director and Administrators can upload banner photos' },
+      { error: 'Forbidden: Insufficient permissions to upload photos' },
       { status: 403 }
     );
   }

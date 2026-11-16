@@ -342,8 +342,186 @@
       "coverPhotoUrl": "/districts/galle-thumb.webp",
       "keyMilestone": "Sheet pile driving and cofferdam dewatering",
       "remarks": "Site mobilization completed, materials delivered",
-      "updatedAt": "2026-11-16T05:34:38.584Z",
-      "createdAt": "2026-01-05T00:00:00.000Z"
+      "updatedAt": "2026-11-16T07:22:42.045Z",
+      "createdAt": "2026-01-05T00:00:00.000Z",
+      "sinhalaTitle": "Madu Ganga Estuary Salt Barrier Upgrade - දකුණු පළාත් වාරිමාර්ග සංවර්ධන ව්‍යාපෘතිය",
+      "tamilTitle": "Madu Ganga Estuary Salt Barrier Upgrade - நீர்ப்பாசன புனரமைப்பு திட்டம்",
+      "subDivision": "Galle Sub-Division",
+      "riverBasin": "Gin Ganga Basin #44",
+      "waterCriticality": "HIGH WATER CRITICALITY",
+      "contractorRegNo": "C2 / AGR/GALLE/2026",
+      "assignedTO": "TO: J.K. Perera (ENG-TO-7104)",
+      "scheduleWindow": "2026-01-10 - 2026-12-31",
+      "targetPhysicalProgress": 68.5,
+      "totalContractDays": 320,
+      "daysElapsed": 148,
+      "advanceLimitPercent": 20,
+      "advancePaidAmount": 28500000,
+      "advanceRecoveredPercent": 40,
+      "retentionPercent": 5,
+      "retentionHeldAmount": 4132500,
+      "boqComponents": [
+        {
+          "id": "boq-prj-gal-26-001-1",
+          "itemCode": "BOQ Items 1.01 - 1.10",
+          "name": "1.0 Site Demarcation & Foundation Preparation",
+          "description": "Surveying, clearing, dewatering, and sub-base compaction",
+          "weight": 20,
+          "targetProgress": 100,
+          "actualProgress": 34,
+          "weightedActual": 6.8,
+          "statusTag": "IN PROGRESS",
+          "statusTone": "success",
+          "notes": "Site clearance and foundation inspection passed"
+        },
+        {
+          "id": "boq-prj-gal-26-001-2",
+          "itemCode": "BOQ Items 2.01 - 2.30",
+          "name": "2.0 Main Civil Structure & Canal / Bund Lining",
+          "description": "Reinforced concrete structures, earth embankments, and masonry works",
+          "weight": 50,
+          "targetProgress": 28,
+          "actualProgress": 24,
+          "weightedActual": 12,
+          "statusTag": "ON TRACK",
+          "statusTone": "info",
+          "notes": "Structural works proceeding per approved drawings"
+        },
+        {
+          "id": "boq-prj-gal-26-001-3",
+          "itemCode": "BOQ Items 3.01 - 3.15",
+          "name": "3.0 Sluice Gate Mechanics & Downstream Apron",
+          "description": "Gate valves, spillway aprons, energy dissipators, telemetry",
+          "weight": 30,
+          "targetProgress": 24,
+          "actualProgress": 12,
+          "weightedActual": 3.6,
+          "statusTag": "MOBILIZED",
+          "statusTone": "warning",
+          "notes": "Materials on site awaiting structural placement"
+        }
+      ],
+      "ipcs": [
+        {
+          "id": "ipc-prj-gal-26-001-1",
+          "ipcNumber": "IPC #01 (Interim)",
+          "status": "PAID",
+          "certifiedDate": "15 Jan 2026",
+          "amount": 30800000,
+          "paidDate": "22 Jan 2026",
+          "voucherNumber": "#GAL-412",
+          "verifiedBy": "Eng. M.D. Senaratne (DE)",
+          "remarks": "Initial mobilization & foundation certification"
+        },
+        {
+          "id": "ipc-prj-gal-26-001-2",
+          "ipcNumber": "IPC #02 (Interim)",
+          "status": "UNDER DE REVIEW",
+          "certifiedDate": "28 Feb 2026",
+          "amount": 16500000,
+          "verifiedBy": "Eng. M.D. Senaratne (DE)",
+          "remarks": "Mid-term structural progress interim valuation"
+        }
+      ],
+      "siteOrders": [
+        {
+          "id": "so-prj-gal-26-001-1",
+          "referenceNo": "SP/IRR/GAL/GEN/2026/042",
+          "badge": "ISSUED TO CONTRACTOR",
+          "title": "Verification of Structural Quality & Compaction Tests",
+          "date": "10 Feb 2026",
+          "signatory": "Eng. M.D. Senaratne (DE) | Field density test result certified 98% Proctor",
+          "detail": "Site earthworks cleared for next lift following moisture content verification."
+        },
+        {
+          "id": "so-prj-gal-26-001-2",
+          "referenceNo": "Site Order Book #09",
+          "badge": "MANDATORY ACTION",
+          "title": "Maintain daily rainfall and canal flow records in site register",
+          "date": "20 Feb 2026",
+          "signatory": "Recorded by: TO J.K. Perera",
+          "detail": "Contractor required to submit weekly rainfall log signed by resident supervisor."
+        }
+      ],
+      "complianceChecklist": [
+        {
+          "id": "c-1",
+          "title": "Contract Agreement Form",
+          "referenceNo": "AGR/GAL/2026/04",
+          "status": "pending"
+        },
+        {
+          "id": "c-2",
+          "title": "Performance Security Bond",
+          "referenceNo": "Exp: 31/12/2026",
+          "status": "active"
+        },
+        {
+          "id": "c-3",
+          "title": "CAR Insurance Policy",
+          "referenceNo": "SLIC #CAR-99120",
+          "status": "active"
+        },
+        {
+          "id": "c-4",
+          "title": "Work Programme (Rev 01)",
+          "referenceNo": "APPROVED (MS Proj)",
+          "status": "active"
+        },
+        {
+          "id": "c-5",
+          "title": "CEA Environmental Clearance",
+          "referenceNo": "CEA/SP/2025/ENV",
+          "status": "active"
+        },
+        {
+          "id": "c-6",
+          "title": "Batch Plant Calibrations",
+          "referenceNo": "Valid to Q3 2026",
+          "status": "active"
+        },
+        {
+          "id": "c-7",
+          "title": "Interim Measurement Sheets",
+          "referenceNo": "Week 10 Verified",
+          "status": "active"
+        },
+        {
+          "id": "c-8",
+          "title": "Weekly Safety & PPE Audit",
+          "referenceNo": "Passed (Score 98%)",
+          "status": "active"
+        }
+      ],
+      "inspectionPhotos": [
+        {
+          "id": "photo-1",
+          "title": "Weir Crest Pour #03",
+          "url": "/districts/galle-thumb.webp",
+          "capturedDate": "10 Mar 2026",
+          "signedBy": "J.K. Perera (ENG-TO- 10-Mar-2026)",
+          "chainage": "Ch. 0+120"
+        },
+        {
+          "id": "photo-2",
+          "title": "Canal Lining Ch. 1+760",
+          "url": "/districts/matara-thumb.webp",
+          "capturedDate": "08 Mar 2026",
+          "signedBy": "J.K. Perera (ENG-TO- 08-Mar-2026)",
+          "chainage": "Ch. 1+760"
+        }
+      ],
+      "hydrology": {
+        "stationName": "Galle Basin Telemetry Stn #02",
+        "isLive": true,
+        "riverLevelMeters": 2.68,
+        "safeMarginMeters": 0.82,
+        "rainStoppageDays": 6,
+        "totalPrecipitationMm": 210,
+        "eotClaimStatus": "NO ACTIVE CLAIM",
+        "eotNote": "Contractor currently deploying additional 4-hour catch-up night shift for radial gate assembly to avoid triggering Extension of Time penalty clauses.",
+        "clauseReference": "Sec 44.1"
+      }
     },
     {
       "id": "prj-mat-25-001",

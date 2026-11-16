@@ -47,6 +47,72 @@ export type YearCard = {
   updatedAt: string;
 };
 
+export type BOQComponent = {
+  id: string;
+  itemCode: string;
+  name: string;
+  description: string;
+  weight: number; // e.g. 15.0
+  targetProgress: number; // e.g. 100.0
+  actualProgress: number; // e.g. 100.0
+  weightedActual: number; // (weight * actualProgress) / 100
+  statusTag: string; // e.g. 'COMPLETED', 'CURING IN PROGRESS', 'DELAYED - WORKSHOP', 'AHEAD (+5%)', 'MOBILIZED'
+  statusTone?: 'success' | 'info' | 'danger' | 'warning' | 'primary';
+  notes: string;
+};
+
+export type IPCEntry = {
+  id: string;
+  ipcNumber: string; // e.g. "IPC #01 (Interim)"
+  status: 'PAID' | 'UNDER DE REVIEW' | 'PENDING' | 'SUBMITTED';
+  certifiedDate: string; // e.g. "08 Feb 2026"
+  amount: number; // e.g. 24150000
+  paidDate?: string; // e.g. "12 Feb 2026"
+  voucherNumber?: string; // e.g. "#GAL-772"
+  verifiedBy?: string; // e.g. "TO J.K. Perera"
+  remarks?: string;
+};
+
+export type SiteOrderDirective = {
+  id: string;
+  referenceNo: string; // e.g. "SP/IRR/GAL/BAD/2026/118"
+  badge: 'ISSUED TO CONTRACTOR' | 'RECEIVED CONTRACTOR' | 'MANDATORY ACTION' | 'GENERAL INSTRUCTION';
+  title: string;
+  date: string;
+  signatory: string;
+  detail: string;
+};
+
+export type ComplianceCheckItem = {
+  id: string;
+  title: string;
+  referenceNo: string;
+  status: 'active' | 'pending' | 'expired';
+  expiryDate?: string;
+  verifiedNotes?: string;
+};
+
+export type ProjectInspectionPhoto = {
+  id: string;
+  title: string;
+  url: string;
+  capturedDate: string;
+  signedBy: string; // e.g. "Eng. TO J.K. Perera"
+  chainage?: string;
+};
+
+export type HydrologyLog = {
+  stationName: string;
+  isLive: boolean;
+  riverLevelMeters: number;
+  safeMarginMeters: number;
+  rainStoppageDays: number;
+  totalPrecipitationMm: number;
+  eotClaimStatus: string;
+  eotNote: string;
+  clauseReference: string;
+};
+
 export type HubProject = {
   id: string;
   code: string;
@@ -70,6 +136,30 @@ export type HubProject = {
   lastUpdatedBy?: string;
   updatedAt: string;
   createdAt: string;
+
+  // Rich engineering dossier fields (as depicted in official SPID drawings)
+  sinhalaTitle?: string;
+  tamilTitle?: string;
+  subDivision?: string;
+  riverBasin?: string;
+  waterCriticality?: 'HIGH WATER CRITICALITY' | 'MODERATE CRITICALITY' | 'NORMAL SEASONAL';
+  contractorRegNo?: string;
+  assignedTO?: string;
+  scheduleWindow?: string;
+  targetPhysicalProgress?: number;
+  totalContractDays?: number;
+  daysElapsed?: number;
+  advanceLimitPercent?: number;
+  advancePaidAmount?: number;
+  advanceRecoveredPercent?: number;
+  retentionPercent?: number;
+  retentionHeldAmount?: number;
+  boqComponents?: BOQComponent[];
+  ipcs?: IPCEntry[];
+  siteOrders?: SiteOrderDirective[];
+  complianceChecklist?: ComplianceCheckItem[];
+  inspectionPhotos?: ProjectInspectionPhoto[];
+  hydrology?: HydrologyLog;
 };
 
 export type HubProgressLog = {
@@ -831,6 +921,316 @@ export function deleteYearCard(id: string): boolean {
 }
 
 // ---------------- Project operations ----------------
+export function ensureProjectDossier(p: HubProject): HubProject {
+  const isBaddegama =
+    p.code.includes('GAL/25-001') ||
+    p.code.includes('2026-001') ||
+    p.name.toLowerCase().includes('baddegama');
+
+  const defaultBOQ: BOQComponent[] = isBaddegama
+    ? [
+        {
+          id: 'boq-1',
+          itemCode: 'BOQ Items 1.01 - 1.14',
+          name: '1.0 Earthwork & Deep Cut Foundation Excavation',
+          description: 'Excavation in hard rock and weathered granite for weir foundation key trench',
+          weight: 15.0,
+          targetProgress: 100.0,
+          actualProgress: 100.0,
+          weightedActual: 15.0,
+          statusTag: 'COMPLETED',
+          statusTone: 'success',
+          notes: 'NBRO geo-stability signed & certified',
+        },
+        {
+          id: 'boq-2',
+          itemCode: 'BOQ Items 2.01 - 2.22 (Grade 35 Ready-Mix)',
+          name: '2.0 Reinforced Concrete Anicut Weir Crest & Abutments',
+          description: 'C35 mass concrete pour, dowel anchors, waterstops, and training walls',
+          weight: 35.0,
+          targetProgress: 75.0,
+          actualProgress: 72.0,
+          weightedActual: 25.2,
+          statusTag: 'CURING IN PROGRESS',
+          statusTone: 'info',
+          notes: '28-day cube strength: 32.5 N/mm² (Valid)',
+        },
+        {
+          id: 'boq-3',
+          itemCode: 'BOQ Items 3.01 - 3.19 (Electro-mechanical)',
+          name: '3.0 Hydraulic Radial Sluice Gates (3 Nos) & Hoist Gantry',
+          description: 'Fabrication of radial structural skin plates, rubber seals, winch machinery',
+          weight: 25.0,
+          targetProgress: 55.0,
+          actualProgress: 45.0,
+          weightedActual: 11.25,
+          statusTag: 'DELAYED - WORKSHOP',
+          statusTone: 'danger',
+          notes: 'Fabrication done; haulage clearance pending',
+        },
+        {
+          id: 'boq-4',
+          itemCode: 'BOQ Items 4.01 - 4.12 (Geotextile + 75mm C20)',
+          name: '4.0 Left Bank 3.2km Trapezoidal Concrete Canal Lining',
+          description: 'Non-woven needle punched geotextile underlay, 75mm plain concrete slope slab',
+          weight: 20.0,
+          targetProgress: 50.0,
+          actualProgress: 55.0,
+          weightedActual: 11.0,
+          statusTag: 'AHEAD (+5%)',
+          statusTone: 'success',
+          notes: '1.76 km fully paved & expansion joints sealed',
+        },
+        {
+          id: 'boq-5',
+          itemCode: 'BOQ Items 5.01 - 5.08',
+          name: '5.0 Ancillary Scour Sluice & Downstream Rip-rap Protection',
+          description: 'Heavy boulder riprap apron pitching 450mm nominal rock diameter',
+          weight: 5.0,
+          targetProgress: 40.0,
+          actualProgress: 30.0,
+          weightedActual: 1.5,
+          statusTag: 'MOBILIZED',
+          statusTone: 'warning',
+          notes: 'Rip-rap rock boulders delivered to staging yard',
+        },
+      ]
+    : [
+        {
+          id: `boq-${p.id}-1`,
+          itemCode: 'BOQ Items 1.01 - 1.10',
+          name: '1.0 Site Demarcation & Foundation Preparation',
+          description: 'Surveying, clearing, dewatering, and sub-base compaction',
+          weight: 20.0,
+          targetProgress: 100.0,
+          actualProgress: Math.min(100, Math.round(p.physicalProgress * 1.4)),
+          weightedActual: Math.round(((20.0 * Math.min(100, Math.round(p.physicalProgress * 1.4))) / 100) * 10) / 10,
+          statusTag: p.physicalProgress >= 50 ? 'COMPLETED' : 'IN PROGRESS',
+          statusTone: 'success',
+          notes: 'Site clearance and foundation inspection passed',
+        },
+        {
+          id: `boq-${p.id}-2`,
+          itemCode: 'BOQ Items 2.01 - 2.30',
+          name: '2.0 Main Civil Structure & Canal / Bund Lining',
+          description: 'Reinforced concrete structures, earth embankments, and masonry works',
+          weight: 50.0,
+          targetProgress: Math.min(100, Math.round(p.physicalProgress + 4)),
+          actualProgress: Math.round(p.physicalProgress),
+          weightedActual: Math.round(((50.0 * Math.round(p.physicalProgress)) / 100) * 10) / 10,
+          statusTag: p.status === 'delayed' ? 'DELAYED' : 'ON TRACK',
+          statusTone: p.status === 'delayed' ? 'danger' : 'info',
+          notes: 'Structural works proceeding per approved drawings',
+        },
+        {
+          id: `boq-${p.id}-3`,
+          itemCode: 'BOQ Items 3.01 - 3.15',
+          name: '3.0 Sluice Gate Mechanics & Downstream Apron',
+          description: 'Gate valves, spillway aprons, energy dissipators, telemetry',
+          weight: 30.0,
+          targetProgress: Math.min(100, Math.round(p.physicalProgress)),
+          actualProgress: Math.max(0, Math.round(p.physicalProgress - 12)),
+          weightedActual: Math.round(((30.0 * Math.max(0, Math.round(p.physicalProgress - 12))) / 100) * 10) / 10,
+          statusTag: 'MOBILIZED',
+          statusTone: 'warning',
+          notes: 'Materials on site awaiting structural placement',
+        },
+      ];
+
+  const contractSum = p.budgetAllocated;
+  const defaultIPCs: IPCEntry[] = isBaddegama
+    ? [
+        {
+          id: 'ipc-1',
+          ipcNumber: 'IPC #01 (Interim)',
+          status: 'PAID',
+          certifiedDate: '08 Feb 2026',
+          amount: 24150000,
+          paidDate: '12 Feb 2026',
+          voucherNumber: '#GAL-772',
+          verifiedBy: 'Eng. TO J.K. Perera',
+          remarks: 'Earthwork excavation and foundation base pour measurement certified',
+        },
+        {
+          id: 'ipc-2',
+          ipcNumber: 'IPC #02 (Interim)',
+          status: 'PAID',
+          certifiedDate: '26 Feb 2026',
+          amount: 30000000,
+          paidDate: '02 Mar 2026',
+          voucherNumber: '#GAL-809',
+          verifiedBy: 'Eng. TO J.K. Perera',
+          remarks: 'Pier 1 & Pier 2 concrete pour certified up to crest level RL +14.2m',
+        },
+        {
+          id: 'ipc-3',
+          ipcNumber: 'IPC #03 (Current)',
+          status: 'UNDER DE REVIEW',
+          certifiedDate: '09 Mar 2026',
+          amount: 18250000,
+          verifiedBy: 'TO Awaiting Director Sign',
+          remarks: 'Canal lining Ch. 1+000 to 1+760 submitted for valuation review',
+        },
+      ]
+    : [
+        {
+          id: `ipc-${p.id}-1`,
+          ipcNumber: 'IPC #01 (Interim)',
+          status: 'PAID',
+          certifiedDate: '15 Jan 2026',
+          amount: Math.round(contractSum * 0.28),
+          paidDate: '22 Jan 2026',
+          voucherNumber: `#${p.districtSlug.slice(0, 3).toUpperCase()}-412`,
+          verifiedBy: p.engineer,
+          remarks: 'Initial mobilization & foundation certification',
+        },
+        {
+          id: `ipc-${p.id}-2`,
+          ipcNumber: 'IPC #02 (Interim)',
+          status: p.financialProgress > 40 ? 'PAID' : 'UNDER DE REVIEW',
+          certifiedDate: '28 Feb 2026',
+          amount: Math.round(contractSum * (p.financialProgress > 40 ? 0.25 : 0.15)),
+          paidDate: p.financialProgress > 40 ? '05 Mar 2026' : undefined,
+          voucherNumber: p.financialProgress > 40 ? `#${p.districtSlug.slice(0, 3).toUpperCase()}-509` : undefined,
+          verifiedBy: p.engineer,
+          remarks: 'Mid-term structural progress interim valuation',
+        },
+      ];
+
+  const defaultSiteOrders: SiteOrderDirective[] = isBaddegama
+    ? [
+        {
+          id: 'so-1',
+          referenceNo: 'SP/IRR/GAL/BAD/2026/118',
+          badge: 'ISSUED TO CONTRACTOR',
+          title: 'Approval of 35 Grade Ready-Mix Concrete Pour for Pier 2',
+          date: '05 Mar 2026',
+          signatory: 'Eng. M.D. Senaratne (DE) | Batch plant slump report verified 120mm',
+          detail: 'Concrete pour approved following slump and reinforcement clearance inspections.',
+        },
+        {
+          id: 'so-2',
+          referenceNo: 'NCL/GAL/IRR/2026/084',
+          badge: 'RECEIVED CONTRACTOR',
+          title: 'Notice of delivery schedule for Radial Gate Hoist Arms',
+          date: '03 Mar 2026',
+          signatory: 'Contractor Project Manager | Staging ETA at Baddegama yard: Mar 18',
+          detail: 'Fabricated arms inspected at Colombo mechanical workshop; haulage convoy organized.',
+        },
+        {
+          id: 'so-3',
+          referenceNo: 'Site Order Book #14',
+          badge: 'MANDATORY ACTION',
+          title: 'Dewatering pump capacity to be doubled during weir crest dowel anchoring',
+          date: '28 Feb 2026',
+          signatory: 'Recorded by: TO J.K. Perera | Standing water level exceeded 150mm threshold',
+          detail: 'Contractor instructed to deploy additional 4-inch submersible dewatering pump.',
+        },
+      ]
+    : [
+        {
+          id: `so-${p.id}-1`,
+          referenceNo: `SP/IRR/${p.districtSlug.slice(0, 3).toUpperCase()}/GEN/2026/042`,
+          badge: 'ISSUED TO CONTRACTOR',
+          title: 'Verification of Structural Quality & Compaction Tests',
+          date: '10 Feb 2026',
+          signatory: `${p.engineer} | Field density test result certified 98% Proctor`,
+          detail: 'Site earthworks cleared for next lift following moisture content verification.',
+        },
+        {
+          id: `so-${p.id}-2`,
+          referenceNo: 'Site Order Book #09',
+          badge: 'MANDATORY ACTION',
+          title: 'Maintain daily rainfall and canal flow records in site register',
+          date: '20 Feb 2026',
+          signatory: `Recorded by: ${p.assignedTO || 'TO J.K. Perera'}`,
+          detail: 'Contractor required to submit weekly rainfall log signed by resident supervisor.',
+        },
+      ];
+
+  const defaultCompliance: ComplianceCheckItem[] = [
+    { id: 'c-1', title: 'Contract Agreement Form', referenceNo: 'AGR/GAL/2026/04', status: 'active' },
+    { id: 'c-2', title: 'Performance Security Bond', referenceNo: 'Exp: 31/12/2026', status: 'active' },
+    { id: 'c-3', title: 'CAR Insurance Policy', referenceNo: 'SLIC #CAR-99120', status: 'active' },
+    { id: 'c-4', title: 'Work Programme (Rev 01)', referenceNo: 'APPROVED (MS Proj)', status: 'active' },
+    { id: 'c-5', title: 'CEA Environmental Clearance', referenceNo: 'CEA/SP/2025/ENV', status: 'active' },
+    { id: 'c-6', title: 'Batch Plant Calibrations', referenceNo: 'Valid to Q3 2026', status: 'active' },
+    { id: 'c-7', title: 'Interim Measurement Sheets', referenceNo: 'Week 10 Verified', status: 'active' },
+    { id: 'c-8', title: 'Weekly Safety & PPE Audit', referenceNo: 'Passed (Score 98%)', status: 'active' },
+  ];
+
+  const defaultPhotos: ProjectInspectionPhoto[] = [
+    {
+      id: 'photo-1',
+      title: 'Weir Crest Pour #03',
+      url: p.coverPhotoUrl || '/districts/galle-thumb.webp',
+      capturedDate: '10 Mar 2026',
+      signedBy: 'J.K. Perera (ENG-TO- 10-Mar-2026)',
+      chainage: 'Ch. 0+120',
+    },
+    {
+      id: 'photo-2',
+      title: 'Canal Lining Ch. 1+760',
+      url: '/districts/matara-thumb.webp',
+      capturedDate: '08 Mar 2026',
+      signedBy: 'J.K. Perera (ENG-TO- 08-Mar-2026)',
+      chainage: 'Ch. 1+760',
+    },
+  ];
+
+  const defaultHydrology: HydrologyLog = {
+    stationName: isBaddegama ? 'Baddegama Telemetry Stn #09' : `${p.districtName} Basin Telemetry Stn #02`,
+    isLive: true,
+    riverLevelMeters: 2.68,
+    safeMarginMeters: 0.82,
+    rainStoppageDays: 6,
+    totalPrecipitationMm: 210,
+    eotClaimStatus: 'NO ACTIVE CLAIM',
+    eotNote: 'Contractor currently deploying additional 4-hour catch-up night shift for radial gate assembly to avoid triggering Extension of Time penalty clauses.',
+    clauseReference: 'Sec 44.1',
+  };
+
+  return {
+    ...p,
+    sinhalaTitle:
+      p.sinhalaTitle ||
+      (isBaddegama
+        ? 'බද්දේගම අමුණ ප්‍රතිසංස්කරණය සහ වම් ඉවුර කොන්ක්‍රීට් ඇලරේඛය'
+        : `${p.name} - දකුණු පළාත් වාරිමාර්ග සංවර්ධන ව්‍යාපෘතිය`),
+    tamilTitle:
+      p.tamilTitle ||
+      (isBaddegama
+        ? 'பத்தேகம அணைக்கட்டு புனரமைப்பு மற்றும் இடது கரை கால்வாய் பணிகள்'
+        : `${p.name} - நீர்ப்பாசன புனரமைப்பு திட்டம்`),
+    subDivision: p.subDivision || (isBaddegama ? 'Baddegama Sub-Div' : `${p.districtName} Sub-Division`),
+    riverBasin:
+      p.riverBasin ||
+      (p.districtSlug === 'galle'
+        ? 'Gin Ganga Basin #44'
+        : p.districtSlug === 'matara'
+        ? 'Nilwala Ganga Basin #38'
+        : 'Walawe & Kirindi Oya Agricultural Command'),
+    waterCriticality: p.waterCriticality || 'HIGH WATER CRITICALITY',
+    contractorRegNo: p.contractorRegNo || (isBaddegama ? 'C1 / AGR/GAL/2026/04' : `C2 / AGR/${p.districtSlug.toUpperCase()}/2026`),
+    assignedTO: p.assignedTO || 'TO: J.K. Perera (ENG-TO-7104)',
+    scheduleWindow: p.scheduleWindow || `${p.startDate} - ${p.endDate}`,
+    targetPhysicalProgress: p.targetPhysicalProgress ?? 68.5,
+    totalContractDays: p.totalContractDays ?? 320,
+    daysElapsed: p.daysElapsed ?? 148,
+    advanceLimitPercent: p.advanceLimitPercent ?? 20.0,
+    advancePaidAmount: p.advancePaidAmount ?? 28500000,
+    advanceRecoveredPercent: p.advanceRecoveredPercent ?? 40.0,
+    retentionPercent: p.retentionPercent ?? 5.0,
+    retentionHeldAmount: p.retentionHeldAmount ?? 4132500,
+    boqComponents: p.boqComponents && p.boqComponents.length > 0 ? p.boqComponents : defaultBOQ,
+    ipcs: p.ipcs && p.ipcs.length > 0 ? p.ipcs : defaultIPCs,
+    siteOrders: p.siteOrders && p.siteOrders.length > 0 ? p.siteOrders : defaultSiteOrders,
+    complianceChecklist: p.complianceChecklist && p.complianceChecklist.length > 0 ? p.complianceChecklist : defaultCompliance,
+    inspectionPhotos: p.inspectionPhotos && p.inspectionPhotos.length > 0 ? p.inspectionPhotos : defaultPhotos,
+    hydrology: p.hydrology || defaultHydrology,
+  };
+}
+
 export function getHubProjects(opts?: {
   districtSlug?: string;
   year?: number;
@@ -838,7 +1238,7 @@ export function getHubProjects(opts?: {
   query?: string;
 }): HubProject[] {
   const store = readStore();
-  let list = store.projects;
+  let list = store.projects.map(ensureProjectDossier);
 
   if (opts?.districtSlug) {
     list = list.filter((p) => p.districtSlug.toLowerCase() === opts.districtSlug!.toLowerCase());
@@ -865,7 +1265,216 @@ export function getHubProjects(opts?: {
 
 export function getHubProjectById(id: string): HubProject | null {
   const store = readStore();
-  return store.projects.find((p) => p.id === id || p.code === id) ?? null;
+  const p = store.projects.find((p) => p.id === id || p.code === id);
+  if (!p) return null;
+  return ensureProjectDossier(p);
+}
+
+// ---------------- Dynamic Mutations for Project Engineering Dossier ----------------
+
+export function updateProjectBOQ(
+  projectId: string,
+  boqComponents: BOQComponent[],
+  submittedBy?: { name: string; role: string }
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+
+  // Dynamic formula: P = sum(Wi * Ci) / 100
+  const totalWeight = boqComponents.reduce((sum, b) => sum + (Number(b.weight) || 0), 0);
+  const weightedSum = boqComponents.reduce(
+    (sum, b) => sum + ((Number(b.weight) || 0) * (Number(b.actualProgress) || 0)) / 100,
+    0
+  );
+  const physicalProgress = Math.round(weightedSum * 10) / 10;
+
+  const updatedComponents = boqComponents.map((b) => ({
+    ...b,
+    weightedActual: Math.round((((Number(b.weight) || 0) * (Number(b.actualProgress) || 0)) / 100) * 100) / 100,
+  }));
+
+  const updated: HubProject = {
+    ...current,
+    boqComponents: updatedComponents,
+    physicalProgress,
+    updatedAt: new Date().toISOString(),
+    lastUpdatedBy: submittedBy ? `${submittedBy.name} (${submittedBy.role})` : current.lastUpdatedBy,
+  };
+
+  store.projects[index] = updated;
+
+  // Log progress update
+  if (submittedBy) {
+    store.progressLogs.unshift({
+      id: `log-${Date.now().toString(36)}`,
+      projectId: updated.id,
+      physicalProgress,
+      financialProgress: updated.financialProgress,
+      status: updated.status,
+      remarks: `Updated ${boqComponents.length} BOQ components. Weighted Physical Progress: ${physicalProgress}%`,
+      submittedBy: submittedBy.name,
+      submittedByName: submittedBy.name,
+      role: submittedBy.role,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  writeStore(store);
+  return updated;
+}
+
+export function addProjectIPC(
+  projectId: string,
+  ipc: Omit<IPCEntry, 'id'>,
+  submittedBy?: { name: string; role: string }
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const newIPC: IPCEntry = {
+    ...ipc,
+    id: `ipc-${Date.now().toString(36)}`,
+  };
+
+  const ipcs = [...(current.ipcs || []), newIPC];
+
+  // Calculate financial figures dynamically
+  const paidIPCAmount = ipcs
+    .filter((i) => i.status === 'PAID')
+    .reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+
+  const budgetUtilised = paidIPCAmount;
+  const financialProgress =
+    current.budgetAllocated > 0
+      ? Math.round((budgetUtilised / current.budgetAllocated) * 1000) / 10
+      : 0;
+
+  const retentionHeldAmount = Math.round(paidIPCAmount * 0.05);
+
+  const updated: HubProject = {
+    ...current,
+    ipcs,
+    budgetUtilised,
+    financialProgress,
+    retentionHeldAmount,
+    updatedAt: new Date().toISOString(),
+    lastUpdatedBy: submittedBy ? `${submittedBy.name} (${submittedBy.role})` : current.lastUpdatedBy,
+  };
+
+  store.projects[index] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function addProjectSiteOrder(
+  projectId: string,
+  order: Omit<SiteOrderDirective, 'id'>
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const newOrder: SiteOrderDirective = {
+    ...order,
+    id: `so-${Date.now().toString(36)}`,
+  };
+
+  const updated: HubProject = {
+    ...current,
+    siteOrders: [newOrder, ...(current.siteOrders || [])],
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.projects[index] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function updateProjectHydrology(
+  projectId: string,
+  updates: Partial<HydrologyLog>
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const updatedHydrology: HydrologyLog = {
+    ...(current.hydrology as HydrologyLog),
+    ...updates,
+  };
+
+  const updated: HubProject = {
+    ...current,
+    hydrology: updatedHydrology,
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.projects[index] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function toggleProjectCompliance(
+  projectId: string,
+  complianceId: string
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const list = (current.complianceChecklist || []).map((c) => {
+    if (c.id === complianceId) {
+      return {
+        ...c,
+        status: c.status === 'active' ? ('pending' as const) : ('active' as const),
+      };
+    }
+    return c;
+  });
+
+  const updated: HubProject = {
+    ...current,
+    complianceChecklist: list,
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.projects[index] = updated;
+  writeStore(store);
+  return updated;
+}
+
+export function addProjectInspectionPhoto(
+  projectId: string,
+  photo: Omit<ProjectInspectionPhoto, 'id'>
+): HubProject | null {
+  const store = readStore();
+  const index = store.projects.findIndex((p) => p.id === projectId || p.code === projectId);
+  if (index === -1) return null;
+
+  const current = ensureProjectDossier(store.projects[index]);
+  const newPhoto: ProjectInspectionPhoto = {
+    ...photo,
+    id: `photo-${Date.now().toString(36)}`,
+  };
+
+  const updated: HubProject = {
+    ...current,
+    inspectionPhotos: [newPhoto, ...(current.inspectionPhotos || [])],
+    coverPhotoUrl: newPhoto.url, // update cover as well
+    updatedAt: new Date().toISOString(),
+  };
+
+  store.projects[index] = updated;
+  writeStore(store);
+  return updated;
 }
 
 export function addHubProject(input: {

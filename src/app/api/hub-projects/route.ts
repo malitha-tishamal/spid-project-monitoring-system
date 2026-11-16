@@ -30,15 +30,19 @@ export async function GET(request: Request) {
   return NextResponse.json({ projects, total: projects.length });
 }
 
+function canManageProjects(role: string): boolean {
+  return isAdminRole(role as any) || role === 'technical_officer';
+}
+
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (!isAdminRole(user.role)) {
+  if (!canManageProjects(user.role)) {
     return NextResponse.json(
-      { error: 'Forbidden: Only Provincial Director and Administrators can add projects' },
+      { error: 'Forbidden: Insufficient permissions to add projects' },
       { status: 403 }
     );
   }
@@ -79,9 +83,9 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (!isAdminRole(user.role)) {
+  if (!canManageProjects(user.role)) {
     return NextResponse.json(
-      { error: 'Forbidden: Only Provincial Director and Administrators can edit projects' },
+      { error: 'Forbidden: Insufficient permissions to edit projects' },
       { status: 403 }
     );
   }
@@ -111,9 +115,9 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (!isAdminRole(user.role)) {
+  if (!canManageProjects(user.role)) {
     return NextResponse.json(
-      { error: 'Forbidden: Only Provincial Director and Administrators can delete projects' },
+      { error: 'Forbidden: Insufficient permissions to delete projects' },
       { status: 403 }
     );
   }

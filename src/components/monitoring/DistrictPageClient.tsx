@@ -917,9 +917,13 @@ export function DistrictPageClient({
             {projects.map((proj) => (
               <article
                 key={proj.id}
-                className="card-modern group flex flex-col justify-between overflow-hidden transition-all duration-200 hover:shadow-lift hover:-translate-y-0.5"
+                className="card-modern group flex flex-col justify-between overflow-hidden transition-all duration-200 hover:shadow-lift hover:-translate-y-0.5 hover:ring-2 hover:ring-primary-500/40"
               >
-                <div>
+                <Link
+                  href={`${basePath}/overview/projects/${proj.id}`}
+                  className="block cursor-pointer flex-1"
+                  title="Click to view full Engineering Dossier & Scheme Details"
+                >
                   <div className="relative aspect-[16/8] w-full overflow-hidden bg-portal-input">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -950,7 +954,7 @@ export function DistrictPageClient({
                   </div>
 
                   <div className="p-4">
-                    <h3 className="font-heading text-[13px] font-bold leading-snug text-portal-ink line-clamp-2">
+                    <h3 className="font-heading text-[13px] font-bold leading-snug text-portal-ink group-hover:text-primary-600 transition-colors line-clamp-2">
                       {proj.name}
                     </h3>
                     <p className="mt-1 text-[11px] text-portal-subtext">
@@ -977,7 +981,7 @@ export function DistrictPageClient({
                       </p>
                     )}
                   </div>
-                </div>
+                </Link>
 
                 {/* Card Action Buttons */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-portal-line p-3.5 bg-portal-canvas/40">
@@ -1047,9 +1051,12 @@ export function DistrictPageClient({
                     className="transition-colors hover:bg-portal-canvas/40"
                   >
                     <td className="px-4 py-3.5">
-                      <p className="text-[12px] font-bold text-portal-ink leading-snug">
+                      <Link
+                        href={`${basePath}/overview/projects/${proj.id}`}
+                        className="text-[12px] font-bold text-portal-ink leading-snug hover:text-primary-600 transition-colors block"
+                      >
                         {proj.name}
-                      </p>
+                      </Link>
                       <p className="font-mono text-[9.5px] font-bold uppercase text-portal-muted">
                         {proj.code} · {proj.projectType}
                       </p>
