@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -10,6 +10,7 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  FileCheck,
   FileText,
   Filter,
   FolderKanban,
@@ -25,6 +26,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  UploadCloud,
   Users,
   X,
 } from 'lucide-react';
@@ -105,6 +107,66 @@ export function DistrictPageClient({
   const [newYearBudget, setNewYearBudget] = useState('Rs. 250.0M');
   const [newYearSchemesCount, setNewYearSchemesCount] = useState(15);
   const [savingYear, setSavingYear] = useState(false);
+
+  // Year Card Thumbnail Upload state with real-time progress
+  const [uploadingYearImg, setUploadingYearImg] = useState(false);
+  const [yearImgProgress, setYearImgProgress] = useState(0);
+  const addYearFileRef = useRef<HTMLInputElement | null>(null);
+  const editYearFileRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleYearCardUpload(file: File, mode: 'add' | 'edit') {
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please upload an image file (JPG, PNG, WebP)');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image size must be less than 10MB');
+      return;
+    }
+
+    setUploadingYearImg(true);
+    setYearImgProgress(20);
+
+    const formData = new FormData();
+    formData.append('file', file);
+    if (mode === 'edit' && editYearCard) {
+      formData.append('yearCardId', editYearCard.id);
+    }
+
+    const timer = setInterval(() => {
+      setYearImgProgress((p) => (p >= 85 ? p : p + 25));
+    }, 150);
+
+    try {
+      const res = await fetch('/api/district-cards/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      clearInterval(timer);
+      setYearImgProgress(100);
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Upload failed');
+      }
+
+      const data = await res.json();
+      if (mode === 'add') {
+        setNewYearImage(data.url);
+      } else if (editYearCard) {
+        setEditYearCard((prev) => (prev ? { ...prev, coverImageUrl: data.url } : null));
+      }
+      toast.success('Thumbnail image uploaded successfully!');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error uploading image';
+      toast.error(msg);
+    } finally {
+      setTimeout(() => {
+        setUploadingYearImg(false);
+        setYearImgProgress(0);
+      }, 500);
+    }
+  }
 
   // New project form state
   const [newProjName, setNewProjName] = useState('');
@@ -1157,24 +1219,110 @@ export function DistrictPageClient({
               </div>
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-portal-muted">
-                  Cover Photo URL / Preset
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-portal-muted">
+                    Thumbnail Photo Upload / Banner
+                  </label>
+                  {newYearImage && (
+                    <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      Photo Selected ✓
+                    </span>
+                  )}
+                </div>
+
+                {/* Upload & Drop area */}
+                <div
+                  onClick={() => addYearFileRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) void handleYearCardUpload(file, 'add');
+                  }}
+                  className="mt-1.5 flex aspect-[16/7] w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary-300 bg-portal-canvas/50 p-2.5 text-center transition-all hover:border-primary-500 hover:bg-primary-50/40 dark:border-portal-line dark:hover:bg-primary-950/20"
+                >
+                  {newYearImage ? (
+                    <div className="relative h-full w-full overflow-hidden rounded-lg">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={newYearImage}
+                        alt="Thumbnail preview"
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity hover:opacity-100">
+                        <span className="rounded-lg bg-black/80 px-3 py-1 text-xs font-bold text-white backdrop-blur-sm">
+                          Click or drop to replace photo
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1 text-portal-muted">
+                      <UploadCloud className="h-7 w-7 text-primary-600" />
+                      <p className="text-xs font-bold text-portal-ink">
+                        Click to upload year thumbnail or drag & drop
+                      </p>
+                      <p className="text-[10.5px] text-portal-muted">
+                        JPG, PNG, WebP up to 10MB
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 <input
-                  type="text"
-                  value={newYearImage}
-                  onChange={(e) => setNewYearImage(e.target.value)}
-                  className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono text-xs text-portal-ink outline-none focus:border-primary-500"
-                  placeholder="/districts/galle-thumb.webp"
+                  ref={addYearFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleYearCardUpload(f, 'add');
+                  }}
                 />
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <span className="text-[10px] text-portal-muted">Preset Photos:</span>
+
+                {/* Upload progress indicator */}
+                {uploadingYearImg && (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-primary-600">
+                      <span className="flex items-center gap-1">
+                        <Camera className="h-3.5 w-3.5 animate-pulse" />
+                        Uploading thumbnail...
+                      </span>
+                      <span className="font-mono">{yearImgProgress}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                      <div
+                        className="h-full bg-primary-600 transition-all duration-200"
+                        style={{ width: `${yearImgProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Direct URL input option */}
+                <div className="mt-2.5">
+                  <input
+                    type="text"
+                    value={newYearImage}
+                    onChange={(e) => setNewYearImage(e.target.value)}
+                    className="h-8 w-full rounded-lg border border-portal-line bg-portal-input px-3 font-mono text-[11px] text-portal-ink outline-none focus:border-primary-500"
+                    placeholder="Or enter image URL (/districts/galle-thumb.webp)"
+                  />
+                </div>
+
+                {/* Presets */}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-portal-muted">Presets:</span>
                   {DEFAULT_PRESET_IMAGES.map((p) => (
                     <button
                       key={p.url}
                       type="button"
                       onClick={() => setNewYearImage(p.url)}
-                      className="rounded border border-portal-line bg-portal-canvas px-2 py-0.5 text-[10px] font-bold text-portal-ink hover:bg-portal-input"
+                      className={cn(
+                        'rounded border px-2 py-0.5 text-[10px] font-bold transition-colors',
+                        newYearImage === p.url
+                          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300'
+                          : 'border-portal-line bg-portal-canvas text-portal-ink hover:bg-portal-input'
+                      )}
                     >
                       {p.label}
                     </button>
@@ -1268,19 +1416,101 @@ export function DistrictPageClient({
               </div>
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-portal-muted">
-                  Cover Photo URL / Picture
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-portal-muted">
+                    Thumbnail Photo Upload / Picture
+                  </label>
+                  {editYearCard.coverImageUrl && (
+                    <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      Photo Active ✓
+                    </span>
+                  )}
+                </div>
+
+                {/* Upload & Drop area */}
+                <div
+                  onClick={() => editYearFileRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) void handleYearCardUpload(file, 'edit');
+                  }}
+                  className="mt-1.5 flex aspect-[16/7] w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary-300 bg-portal-canvas/50 p-2.5 text-center transition-all hover:border-primary-500 hover:bg-primary-50/40 dark:border-portal-line dark:hover:bg-primary-950/20"
+                >
+                  {editYearCard.coverImageUrl ? (
+                    <div className="relative h-full w-full overflow-hidden rounded-lg">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={editYearCard.coverImageUrl}
+                        alt="Thumbnail preview"
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity hover:opacity-100">
+                        <span className="rounded-lg bg-black/80 px-3 py-1 text-xs font-bold text-white backdrop-blur-sm">
+                          Click or drop to replace photo
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1 text-portal-muted">
+                      <UploadCloud className="h-7 w-7 text-primary-600" />
+                      <p className="text-xs font-bold text-portal-ink">
+                        Click to upload year thumbnail or drag & drop
+                      </p>
+                      <p className="text-[10.5px] text-portal-muted">
+                        JPG, PNG, WebP up to 10MB
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 <input
-                  type="text"
-                  value={editYearCard.coverImageUrl}
-                  onChange={(e) =>
-                    setEditYearCard({ ...editYearCard, coverImageUrl: e.target.value })
-                  }
-                  className="mt-1 h-9 w-full rounded-xl border border-portal-line bg-portal-input px-3 font-mono text-xs text-portal-ink outline-none focus:border-primary-500"
+                  ref={editYearFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleYearCardUpload(f, 'edit');
+                  }}
                 />
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <span className="text-[10px] text-portal-muted">Presets:</span>
+
+                {/* Upload progress indicator */}
+                {uploadingYearImg && (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-primary-600">
+                      <span className="flex items-center gap-1">
+                        <Camera className="h-3.5 w-3.5 animate-pulse" />
+                        Uploading thumbnail...
+                      </span>
+                      <span className="font-mono">{yearImgProgress}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                      <div
+                        className="h-full bg-primary-600 transition-all duration-200"
+                        style={{ width: `${yearImgProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Direct URL input option */}
+                <div className="mt-2.5">
+                  <input
+                    type="text"
+                    value={editYearCard.coverImageUrl}
+                    onChange={(e) =>
+                      setEditYearCard({ ...editYearCard, coverImageUrl: e.target.value })
+                    }
+                    className="h-8 w-full rounded-lg border border-portal-line bg-portal-input px-3 font-mono text-[11px] text-portal-ink outline-none focus:border-primary-500"
+                    placeholder="Or enter image URL (/districts/galle-thumb.webp)"
+                  />
+                </div>
+
+                {/* Presets */}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-portal-muted">Presets:</span>
                   {DEFAULT_PRESET_IMAGES.map((p) => (
                     <button
                       key={p.url}
@@ -1288,7 +1518,12 @@ export function DistrictPageClient({
                       onClick={() =>
                         setEditYearCard({ ...editYearCard, coverImageUrl: p.url })
                       }
-                      className="rounded border border-portal-line bg-portal-canvas px-2 py-0.5 text-[10px] font-bold text-portal-ink hover:bg-portal-input"
+                      className={cn(
+                        'rounded border px-2 py-0.5 text-[10px] font-bold transition-colors',
+                        editYearCard.coverImageUrl === p.url
+                          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300'
+                          : 'border-portal-line bg-portal-canvas text-portal-ink hover:bg-portal-input'
+                      )}
                     >
                       {p.label}
                     </button>

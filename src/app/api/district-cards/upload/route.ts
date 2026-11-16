@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { getSessionUser } from '@/lib/auth/session';
 import { isAdminRole } from '@/lib/auth/roles';
-import { updateDistrictCard } from '@/lib/data/district-hub-store';
+import { updateDistrictCard, updateYearCard } from '@/lib/data/district-hub-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +27,7 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const districtId = formData.get('districtId') as string | null;
+    const yearCardId = formData.get('yearCardId') as string | null;
 
     if (!file) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
@@ -52,8 +53,8 @@ export async function POST(request: Request) {
     else if (file.type === 'image/png') ext = 'png';
     else if (file.type === 'image/gif') ext = 'gif';
 
-    const safeSlug = districtId ? districtId.replace(/[^a-zA-Z0-9_-]/g, '') : 'district';
-    const filename = `banner-${safeSlug}-${Date.now()}.${ext}`;
+    const safeSlug = (districtId || yearCardId || 'thumb').replace(/[^a-zA-Z0-9_-]/g, '');
+    const filename = `img-${safeSlug}-${Date.now()}.${ext}`;
 
     const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
     if (!fs.existsSync(uploadsDir)) {
@@ -67,9 +68,12 @@ export async function POST(request: Request) {
 
     const publicUrl = `/uploads/${filename}`;
 
-    // If districtId is provided, also update the store directly
+    // Update stores if IDs provided
     if (districtId) {
       updateDistrictCard(districtId, { coverImageUrl: publicUrl });
+    }
+    if (yearCardId) {
+      updateYearCard(yearCardId, { coverImageUrl: publicUrl });
     }
 
     return NextResponse.json({
