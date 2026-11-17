@@ -22,6 +22,7 @@ import { usePathname } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { signOut } from '@/lib/auth/actions';
 import { isAdminRole, ROLE_LABEL, ROLE_SCOPE } from '@/lib/auth/roles';
+import { districtSlug, visibleDistricts } from '@/lib/org';
 import type { SessionUser } from '@/lib/auth/types';
 import { cn } from '@/lib/utils';
 import { Avatar } from './Avatar';
@@ -93,18 +94,25 @@ export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps)
   const pathname = usePathname();
   const basePath = isAdminRole(user.role) ? '/admin' : '/officer';
 
-  const districtGroup: NavGroup = {
-    heading: 'District Command Hubs',
-    items: [
-      { label: 'Galle District', href: `${basePath}/overview/districts/galle`, icon: MapPin },
-      { label: 'Matara District', href: `${basePath}/overview/districts/matara`, icon: MapPin },
-      { label: 'Hambantota District', href: `${basePath}/overview/districts/hambantota`, icon: MapPin },
-    ],
-  };
+  const districts = visibleDistricts(user.role, user.district);
+  const districtGroup: NavGroup | null = districts.length
+    ? {
+        heading: 'District Command Hubs',
+        items: districts.map((district) => ({
+          label: `${district} District`,
+          href: `${basePath}/overview/districts/${districtSlug(district)}`,
+          icon: MapPin,
+        })),
+      }
+    : null;
 
   const baseGroups = isAdminRole(user.role) ? ADMIN_NAV : OFFICER_NAV;
   // Insert District Command Hubs as second group
-  const groups = [baseGroups[0], districtGroup, ...baseGroups.slice(1)];
+  const groups = [
+    baseGroups[0],
+    ...(districtGroup ? [districtGroup] : []),
+    ...baseGroups.slice(1),
+  ];
   const roleLine =
     user.role === 'provincial_director' || !user.district
       ? ROLE_LABEL[user.role]

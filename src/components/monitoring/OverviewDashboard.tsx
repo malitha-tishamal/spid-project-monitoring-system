@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  AlertTriangle, ArrowRight, Camera, CheckCircle2, ChevronRight,
+  ArrowRight, CheckCircle2, ChevronRight,
   Clock3, Database, FolderKanban, HardHat, Landmark, RefreshCw,
   ShieldCheck, UserCheck,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Panel } from '@/components/ui/Panel';
@@ -18,13 +17,11 @@ import { BudgetChart } from '@/components/portal/BudgetChart';
 import { StatusDonut } from '@/components/portal/StatusDonut';
 import { Avatar } from '@/components/portal/Avatar';
 import { DistrictCommandCards } from '@/components/monitoring/DistrictCommandCards';
-import { updateDistrictCover } from '@/lib/monitoring/actions';
 import {
   STATUS_META, type OverviewSummary, type Project, type ProjectStatus,
 } from '@/lib/monitoring/types';
 import { formatLkr, formatNumber, relativeTime } from '@/lib/monitoring/format';
 import type { SessionUser } from '@/lib/auth/types';
-import { isAdminRole } from '@/lib/auth/roles';
 import { cn } from '@/lib/utils';
 
 const POLL_MS = 60_000;
@@ -85,11 +82,7 @@ export function OverviewDashboard({
 }: { initial: OverviewSummary | null; user: SessionUser; basePath: string }) {
   const router = useRouter();
   const { data, loading, error, updatedAt, refresh } = useSummary(initial, basePath);
-  const [coverTarget, setCoverTarget] = useState<{ id: string; name: string } | null>(null);
   const [progressTarget, setProgressTarget] = useState<Project | null>(null);
-
-  const canEditCover = isAdminRole(user.role);
-  const canSeeAllDistricts = user.role === 'provincial_director';
 
   if (!data) {
     return (
@@ -103,7 +96,6 @@ export function OverviewDashboard({
   }
 
   const { kpis } = data;
-  const districtPath = (slug: string) => `${basePath}/overview/districts/${slug}`;
   const projectPath = (id: string) => `${basePath}/overview/projects/${id}`;
 
   return (
@@ -185,70 +177,6 @@ export function OverviewDashboard({
             }))}
           />
         </Panel>
-      </section>
-
-      {/* District hubs */}
-      <section>
-        <div className="mb-3">
-          <h2 className="font-heading text-[15px] font-semibold text-portal-ink">District Command Hubs</h2>
-          <p className="mt-0.5 text-[10.5px] text-neutral-500">Divisional Engineering Office performance for the current quarter.</p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {data.districts.map((hub) => {
-            const clickable = canSeeAllDistricts || user.role === 'provincial_director' || hub.name === user.district;
-            const inner = (
-              <article
-                className={cn('card-modern overflow-hidden transition-all', clickable && 'cursor-pointer hover:shadow-lift hover:-translate-y-0.5')}
-              >
-                <div className="relative aspect-video w-full overflow-hidden bg-primary-100">
-                  {hub.coverImageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={hub.coverImageUrl}
-                      alt={`${hub.name} district`} className="h-full w-full object-cover" loading="lazy" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-500 to-indigo-700">
-                      <span className="font-heading text-5xl font-extrabold text-white/90">{hub.name.charAt(0)}</span>
-                    </div>
-                  )}
-                  <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/70 to-transparent" />
-                  <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
-                    <p className="font-heading text-lg font-bold leading-tight">{hub.name}</p>
-                    <p className="text-[10.5px] font-semibold text-white/80">{hub.deoName ? `DEO · ${hub.deoName}` : 'District office'}</p>
-                    <p className="mt-1 font-mono text-sm font-bold">{hub.progressPct.toFixed(0)}%</p>
-                  </div>
-                  {canEditCover && (
-                    <button type="button" aria-label={`Change ${hub.name} cover photo`}
-                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setCoverTarget({ id: hub.id, name: hub.name }); }}
-                      className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/70">
-                      <Camera className="h-4 w-4" strokeWidth={2} />
-                    </button>
-                  )}
-                </div>
-                <div className="p-5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-portal-subtext">
-                    <span>Budget utilisation</span>
-                    <span className="rounded-full bg-portal-canvas px-2.5 py-0.5 text-[10px] font-bold text-portal-ink">
-                      {hub.activeCount} active / {hub.projectCount}
-                    </span>
-                  </div>
-                  <ProgressBar value={hub.budgetUtilisedPct}
-                    tone={hub.budgetUtilisedPct >= 70 ? 'secondary' : hub.budgetUtilisedPct >= 50 ? 'primary' : 'warning'}
-                    className="mt-2.5" label={`${hub.name} budget utilisation`} />
-                  <div className="mt-4 flex items-start gap-2.5 border-t border-portal-line pt-3">
-                    <AlertTriangle className={cn('mt-0.5 h-3.5 w-3.5 shrink-0',
-                      hub.alert.kind === 'none' ? 'text-emerald-500' : 'text-amber-600 dark:text-amber-400')} strokeWidth={2} />
-                    <p className="text-xs leading-relaxed text-portal-subtext">{hub.alert.text}</p>
-                  </div>
-                </div>
-              </article>
-            );
-            return clickable ? (
-              <Link key={hub.id} href={districtPath(hub.slug)} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                {inner}
-              </Link>
-            ) : <div key={hub.id} className="opacity-70">{inner}</div>;
-          })}
-        </div>
       </section>
 
       {/* Projects + side column */}
@@ -377,90 +305,10 @@ export function OverviewDashboard({
         </div>
       </section>
 
-      {coverTarget ? (
-        <DistrictCoverModal
-          districtId={coverTarget.id}
-          districtName={coverTarget.name}
-          onClose={() => setCoverTarget(null)}
-          onDone={() => void refresh(false)}
-        />
-      ) : null}
       {progressTarget ? (
         <ProgressQuickView project={progressTarget} basePath={basePath} onClose={() => setProgressTarget(null)} />
       ) : null}
     </div>
-  );
-}
-
-// ------------------------------------------------------------ district cover
-
-function DistrictCoverModal({ districtId, districtName, onClose, onDone }: {
-  districtId: string; districtName: string; onClose: () => void; onDone: () => void;
-}) {
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  function pick(f: File | undefined) {
-    if (!f) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-      toast.error('Use a JPG, PNG or WebP image.'); return;
-    }
-    if (f.size > 5 * 1024 * 1024) { toast.error('Image must be 5 MB or smaller.'); return; }
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
-  }
-
-  async function save() {
-    if (!file) return;
-    setBusy(true);
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    const result = await updateDistrictCover({
-      districtId,
-      file: { name: file.name, type: file.type, data },
-    });
-    setBusy(false);
-    if (result.error) { toast.error(result.error); return; }
-    toast.success('District photo updated');
-    onDone();
-    onClose();
-  }
-
-  return (
-    <ConfirmModal open title={`Change ${districtName} photo`} variant="primary"
-      confirmLabel="Save photo" loading={busy} dismissible={!busy}
-      onClose={onClose} onConfirm={() => { if (file) void save(); }}
-      message={
-        <div className="space-y-3">
-          <div
-            className="flex aspect-video w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-portal-line bg-portal-input text-center transition-colors hover:border-primary-400"
-            onClick={() => inputRef.current?.click()}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}
-            role="button" tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter') inputRef.current?.click(); }}
-          >
-            {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt="Cover preview" className="h-full w-full rounded-xl object-cover" />
-            ) : (
-              <div>
-                <Camera className="mx-auto h-6 w-6 text-portal-muted" />
-                <p className="mt-1 text-[11px] font-semibold text-portal-subtext">Drop a photo or click to browse</p>
-                <p className="text-[10px] text-portal-muted">JPG, PNG or WebP · max 5 MB · 16:9</p>
-              </div>
-            )}
-          </div>
-          <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
-            onChange={(e) => pick(e.target.files?.[0])} />
-        </div>
-      } />
   );
 }
 

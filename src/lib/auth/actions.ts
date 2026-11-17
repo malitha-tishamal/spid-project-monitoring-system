@@ -421,43 +421,66 @@ export async function reauthenticate(values: ReauthValues): Promise<AuthActionRe
     return { error: parsed.error.issues[0]?.message ?? 'Enter your password.' };
   }
 
-  if (isDemoMode()) {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(DEMO_COOKIE)?.value;
-    if (!token) return { error: messages.sessionExpired };
+  try {
+    if (isDemoMode()) {
+      const cookieStore = await cookies();
+      const token = cookieStore.get(DEMO_COOKIE)?.value;
+      if (!token) return { error: messages.sessionExpired };
 
-    const { verifyDemoSession } = await import('./demo-token');
-    const session = await verifyDemoSession(token);
-    const profile = session ? findProfileById(session.sub) : undefined;
-    if (!session || !profile || profile.status !== 'active') {
-      return { error: messages.sessionExpired };
-    }
-    if (profile.password !== parsed.data.password) {
-      return { error: 'Incorrect password. Your session was not extended.' };
+      const { verifyDemoSession } = await import('./demo-token');
+      const session = await verifyDemoSession(token);
+      const profile = session ? findProfileById(session.sub) : undefined;
+      if (!session || !profile || profile.status !== 'active') {
+        return { error: messages.sessionExpired };
+      }
+      if (profile.password !== parsed.data.password) {
+        return { error: 'Incorrect password. Your session was not extended.' };
+      }
+
+      // Re-issue the signed demo token, otherwise the original one-hour cookie
+      // still expires and the extension has no effect.
+      const minted = await createDemoSession({
+        sub: profile.id,
+        email: profile.email,
+        name: profile.fullName,
+        role: profile.role,
+        district: profile.district,
+        designation: profile.designation,
+      });
+      cookieStore.set(DEMO_COOKIE, minted, sessionCookieOptions(60 * 60));
+      await startSession(profile.id);
+      return { ok: true };
     }
 
-    await startSession(profile.id);
+    if (!isSupabaseConfigured()) return { error: CONFIG_ERROR };
+
+    const supabase = await createClient({ maxAge: 60 * 60 });
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user?.email) return { error: messages.sessionExpired };
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: parsed.data.password,
+    });
+    if (error) {
+      const invalidPassword =
+        error.code === 'invalid_credentials' ||
+        error.code === 'invalid_grant' ||
+        /invalid login credentials/i.test(error.message);
+      return {
+        error: invalidPassword
+          ? 'Incorrect password. Your session was not extended.'
+          : 'Could not verify your password right now. Please sign in again.',
+      };
+    }
+
+    await startSession(user.id);
     return { ok: true };
+  } catch {
+    return { error: messages.networkError };
   }
-
-  if (!isSupabaseConfigured()) return { error: CONFIG_ERROR };
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user?.email) return { error: messages.sessionExpired };
-
-  const { error } = await supabase.auth.signInWithPassword({
-    email: user.email,
-    password: parsed.data.password,
-  });
-  if (error) {
-    return { error: 'Incorrect password. Your session was not extended.' };
-  }
-
-  await startSession(user.id);
-  return { ok: true };
 }
 
 export async function signOut(): Promise<void> {

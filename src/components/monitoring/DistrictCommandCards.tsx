@@ -23,6 +23,7 @@ import {
 import { toast } from 'sonner';
 import type { SessionUser } from '@/lib/auth/types';
 import { isAdminRole } from '@/lib/auth/roles';
+import { districtSlug, visibleDistricts } from '@/lib/org';
 import type { DistrictCard } from '@/lib/data/district-hub-store';
 import { cn } from '@/lib/utils';
 
@@ -71,6 +72,9 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const canManage = isAdminRole(user.role);
+  // PD sees the province; admin and TO see only their assigned district.
+  const allowedSlugs = new Set(visibleDistricts(user.role, user.district).map(districtSlug));
+  const visibleCards = cards.filter((card) => allowedSlugs.has(card.slug.toLowerCase()));
 
   async function loadCards() {
     try {
@@ -211,10 +215,12 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
     );
   }
 
+  if (allowedSlugs.size === 0) return null;
+
   if (loading && cards.length === 0) {
     return (
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {[1, 2, 3].map((i) => (
+        {Array.from({ length: allowedSlugs.size }, (_, i) => (
           <div
             key={i}
             className="h-[520px] animate-pulse rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800/40"
@@ -249,9 +255,9 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
         )}
       </div>
 
-      {/* 3 District Cards matching user reference image */}
+      {/* District cards scoped to the signed-in role */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {cards.map((card) => {
+        {visibleCards.map((card) => {
           const buttonBg =
             card.buttonTone === 'teal'
               ? 'bg-[#006666] hover:bg-[#007a7a]'

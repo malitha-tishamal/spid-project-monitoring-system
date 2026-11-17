@@ -1,12 +1,19 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
 import { isAdminRole } from '@/lib/auth/roles';
+import { districtSlug, visibleDistricts } from '@/lib/org';
 import { getDistrictCards, updateDistrictCard } from '@/lib/data/district-hub-store';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const cards = getDistrictCards();
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const allowed = new Set(visibleDistricts(user.role, user.district).map(districtSlug));
+  const cards = getDistrictCards().filter((card) => allowed.has(districtSlug(card.slug)));
   return NextResponse.json({ cards });
 }
 

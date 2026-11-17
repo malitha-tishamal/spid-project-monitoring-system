@@ -47,10 +47,10 @@ export function SessionTimer({ expiresAt }: SessionTimerProps) {
   const warning = remaining !== null && remaining > 0 && remaining <= WARNING_SECONDS;
 
   useEffect(() => {
-    if (remaining === null || remaining > 0 || expiredRef.current) return;
+    if (remaining === null || remaining > 0 || expiredRef.current || pending) return;
     expiredRef.current = true;
     void expireSession('expired');
-  }, [remaining]);
+  }, [remaining, pending]);
 
   function extend(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,6 +59,11 @@ export function SessionTimer({ expiresAt }: SessionTimerProps) {
     startTransition(async () => {
       const result = await reauthenticate({ password });
       if (result.error) {
+        if (result.error === messages.sessionExpired) {
+          setError(result.error);
+          await expireSession('expired');
+          return;
+        }
         setError(result.error);
         toast.error(result.error, { duration: 7000 });
         return;
