@@ -1,6 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 
+export type CardPeriod = {
+  year: number;
+  month: number; // 1-12
+  monthLabel: string;
+  label: string; // e.g. 'FY 2026 · Nov'
+};
+
 export type DistrictCard = {
   id: string; // 'galle' | 'matara' | 'hambantota'
   slug: string;
@@ -10,6 +17,9 @@ export type DistrictCard = {
   createdBy: string;
   activeSchemesCount: number;
   activeSchemesText: string;
+  totalProjects?: number;
+  allocatedAmount?: number;
+  utilisedAmount?: number;
   bannerCaption: string;
   coverImageUrl: string;
   capitalAllocation: string;
@@ -26,6 +36,7 @@ export type DistrictCard = {
   buttonText: string;
   buttonTone: 'navy' | 'teal';
   updatedAt: string;
+  period?: CardPeriod;
 };
 
 export type YearCard = {
@@ -729,50 +740,102 @@ function writeStore(data: StoreData): void {
 }
 
 // ---------------- District Cards operations ----------------
-export function getDistrictCards(): DistrictCard[] {
+
+const MONTH_LABELS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function currentCardPeriod(now: Date): CardPeriod {
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const monthLabel = MONTH_LABELS[month - 1];
+  return { year, month, monthLabel, label: `FY ${year} · ${monthLabel.slice(0, 3)}` };
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/** Latest progress report for a project that was filed on or before the period cut-off. */
+function progressAt(
+  project: HubProject,
+  logs: HubProgressLog[],
+  cutoff: Date,
+): { physical: number; financial: number } {
+  let latest: HubProgressLog | undefined;
+  for (const log of logs) {
+    if (log.projectId !== project.id) continue;
+    const at = new Date(log.createdAt).getTime();
+    if (at > cutoff.getTime()) continue;
+    if (!latest || at > new Date(latest.createdAt).getTime()) latest = log;
+  }
+  return latest
+    ? { physical: latest.physicalProgress, financial: latest.financialProgress }
+    : { physical: project.physicalProgress, financial: project.financialProgress };
+}
+
+export function getDistrictCards(now: Date = new Date()): DistrictCard[] {
   const store = readStore();
+  const period = currentCardPeriod(now);
+  const monthEnd = new Date(period.year, period.month, 0, 23, 59, 59, 999);
 
   return store.districtCards.map((card) => {
-    const distProjects = store.projects.filter(
-      (p) => p.districtSlug.toLowerCase() === card.slug.toLowerCase()
+    // Only schemes registered for the current programme year that had started by
+    // the end of the reporting month feed the card metrics.
+    const yearProjects = store.projects.filter(
+      (p) =>
+        p.districtSlug.toLowerCase() === card.slug.toLowerCase() &&
+        p.year === period.year &&
+        new Date(p.startDate).getTime() <= monthEnd.getTime(),
     );
 
-    if (distProjects.length === 0) {
-      return card;
-    }
+    const activeProjects = yearProjects.filter((p) => p.status !== 'completed');
+    const totalAlloc = yearProjects.reduce((sum, p) => sum + (Number(p.budgetAllocated) || 0), 0);
 
-    const activeCount = distProjects.filter((p) => p.status !== 'completed').length;
-    const totalAlloc = distProjects.reduce((s, p) => s + (Number(p.budgetAllocated) || 0), 0);
-    const totalUtil = distProjects.reduce((s, p) => s + (Number(p.budgetUtilised) || 0), 0);
-    const avgPhys =
-      distProjects.reduce((s, p) => s + (Number(p.physicalProgress) || 0), 0) /
-      distProjects.length;
-    const avgFin = totalAlloc > 0 ? (totalUtil / totalAlloc) * 100 : 0;
-    const delayedSchemes = distProjects.filter((p) => p.status === 'delayed');
+    const progress = yearProjects.map((p) => ({
+      project: p,
+      ...progressAt(p, store.progressLogs, monthEnd),
+    }));
+    const totalUtil = progress.reduce(
+      (sum, { project, financial }) =>
+        sum + (Number(project.budgetAllocated) || 0) * (financial / 100),
+      0,
+    );
 
-    const topActive = [...distProjects]
-      .filter((p) => p.status !== 'completed')
-      .sort((a, b) => b.budgetAllocated - a.budgetAllocated)
-      .slice(0, 2);
-
-    const keyActiveSchemes =
-      topActive.length > 0
-        ? topActive.map(
-            (p) => `${p.name} (Rs. ${(p.budgetAllocated / 1e6).toFixed(0)}M)`
+    // Budget-weighted so large schemes carry their real share of the programme.
+    const physicalPct =
+      totalAlloc > 0
+        ? round1(
+            progress.reduce(
+              (sum, { project, physical }) =>
+                sum + (Number(project.budgetAllocated) || 0) * physical,
+              0,
+            ) / totalAlloc,
           )
-        : card.keyActiveSchemes;
+        : 0;
+    const financialPct = totalAlloc > 0 ? round1((totalUtil / totalAlloc) * 100) : 0;
 
-    const capitalAllocation = `Rs. ${(totalAlloc / 1e6).toFixed(1)}M`;
-    const physicalPct = Math.round(avgPhys * 10) / 10;
-    const financialPct = Math.round(avgFin * 10) / 10;
-    const physicalFinancial = `${physicalPct}% / ${financialPct}%`;
-    const milestoneCompletion = physicalPct;
-    const milestoneText = `${physicalPct}% Actual${
-      physicalPct >= 70 ? ' (On Target)' : ''
-    }`;
+    const delayedSchemes = activeProjects.filter((p) => p.status === 'delayed');
+    const keyActiveSchemes = [...activeProjects]
+      .sort((a, b) => b.budgetAllocated - a.budgetAllocated)
+      .slice(0, 2)
+      .map((p) => `${p.name} (Rs. ${(p.budgetAllocated / 1e6).toFixed(0)}M)`);
 
-    let alert = card.alert;
-    if (delayedSchemes.length > 0) {
+    let alert: DistrictCard['alert'];
+    if (activeProjects.length === 0) {
+      alert = { text: `No schemes registered for FY ${period.year}`, type: 'flagged' };
+    } else if (delayedSchemes.length > 0) {
       const summaryNames = delayedSchemes
         .map((d) => d.name.split(' ')[0])
         .slice(0, 2)
@@ -781,25 +844,30 @@ export function getDistrictCards(): DistrictCard[] {
         text: `${delayedSchemes.length} Schemes Delayed (${summaryNames})`,
         type: 'delayed',
       };
-    } else if (distProjects.some((p) => p.status === 'monitoring')) {
-      alert = {
-        text: '1 Scheme Flagged | Pending Progress Review',
-        type: 'flagged',
-      };
+    } else if (activeProjects.some((p) => p.status === 'monitoring')) {
+      alert = { text: '1 Scheme Flagged | Pending Progress Review', type: 'flagged' };
+    } else {
+      alert = { text: `${activeProjects.length} Schemes Active · On Track`, type: 'on_track' };
     }
+
+    const milestoneText = `${physicalPct}% Actual${physicalPct >= 70 ? ' (On Target)' : ''}`;
 
     return {
       ...card,
-      activeSchemesCount: activeCount,
-      activeSchemesText: `${activeCount} Schemes Active`,
-      capitalAllocation,
-      physicalFinancial,
+      activeSchemesCount: activeProjects.length,
+      activeSchemesText: `${activeProjects.length} Schemes Active`,
+      totalProjects: yearProjects.length,
+      allocatedAmount: Math.round(totalAlloc),
+      utilisedAmount: Math.round(totalUtil),
+      capitalAllocation: `Rs. ${(totalAlloc / 1e6).toFixed(1)}M`,
+      physicalFinancial: `${physicalPct}% / ${financialPct}%`,
       physicalPct,
       financialPct,
-      milestoneCompletion,
+      milestoneCompletion: physicalPct,
       milestoneText,
       keyActiveSchemes,
       alert,
+      period,
     };
   });
 }
@@ -1889,4 +1957,11 @@ export function recordProjectDataEntry(input: {
 export function getProjectProgressLogs(projectId: string): HubProgressLog[] {
   const store = readStore();
   return store.progressLogs.filter((l) => l.projectId === projectId);
+}
+
+export function getAllProgressLogs(): HubProgressLog[] {
+  const store = readStore();
+  return [...store.progressLogs].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
 }

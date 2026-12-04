@@ -1,13 +1,9 @@
 'use client';
 
-import { Bell, Clock, MapPin, Menu, Moon, Sun } from 'lucide-react';
-import Link from 'next/link';
+import { Clock, Menu, Moon, Sun } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { SessionUser } from '@/lib/auth/types';
-import { isAdminRole } from '@/lib/auth/roles';
-import { districtSlug, visibleDistricts } from '@/lib/org';
-import { cn } from '@/lib/utils';
 
 type TopbarProps = {
   user: SessionUser;
@@ -64,10 +60,8 @@ function LiveClock() {
   );
 }
 
-export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
+export function Topbar({ pageTitle, onMenu }: TopbarProps) {
   const pathname = usePathname();
-  const basePath = isAdminRole(user.role) ? '/admin' : '/officer';
-  const districts = visibleDistricts(user.role, user.district);
   const breadcrumb = BREADCRUMBS[pathname] ?? { category: 'Pages', title: pageTitle };
 
   const [dark, setDark] = useState<boolean>(false);
@@ -112,44 +106,9 @@ export function Topbar({ user, pageTitle, dateLabel, onMenu }: TopbarProps) {
           </nav>
         </div>
 
-        {/* Quick District Hubs navigation */}
-        {districts.length > 0 && (
-          <div className="hidden lg:flex items-center gap-1.5 rounded-full border border-portal-line bg-portal-canvas/80 p-1">
-            {districts.map((district) => {
-              const slug = districtSlug(district);
-              return (
-                <Link
-                  key={slug}
-                  href={`${basePath}/overview/districts/${slug}`}
-                  className={cn(
-                    "px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors flex items-center gap-1",
-                    pathname.includes(`/districts/${slug}`)
-                      ? "bg-primary-600 text-white shadow-sm"
-                      : "text-portal-subtext hover:bg-portal-input hover:text-portal-ink"
-                  )}
-                >
-                  <MapPin className="h-3 w-3" /> {district}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Right: Live clock pill, notifications, dark toggle */}
+        {/* Right: Live clock pill, dark toggle */}
         <div className="flex items-center gap-2 sm:gap-3">
           <LiveClock />
-
-          {/* Notifications bell */}
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-portal-line bg-white text-slate-800 shadow-sm transition-all hover:text-black dark:bg-portal-surface dark:text-slate-200"
-          >
-            <Bell className="h-4 w-4" strokeWidth={2.2} />
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-danger-500 text-[9px] font-extrabold text-white shadow-sm">
-              2
-            </span>
-          </button>
 
           {/* Dark / Light Mode Crescent Moon Toggle */}
           <button

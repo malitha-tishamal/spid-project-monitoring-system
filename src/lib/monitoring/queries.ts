@@ -15,8 +15,9 @@ import type {
   ProjectDocument,
   ProjectStatus,
 } from './types';
-import { ACTIVE_STATUSES, normalizeStatus, PROJECT_STATUSES } from './types';
-import { getHubProjectById, getHubProjects } from '@/lib/data/district-hub-store';
+import { ACTIVE_STATUSES, STATUS_META, normalizeStatus, PROJECT_STATUSES } from './types';
+import { getDistrictCards, getHubProjectById, getAllProgressLogs, getHubProjects } from '@/lib/data/district-hub-store';
+import type { HubProject } from '@/lib/data/district-hub-store';
 
 const PHOTO_BUCKET = 'project-media';
 
@@ -404,6 +405,40 @@ async function sumProjects(column: 'budget_allocated' | 'budget_utilised'): Prom
   return (data ?? []).reduce((sum, row) => sum + (Number((row as Record<string, number>)[column]) || 0), 0);
 }
 
+const HUB_STATUS_ORDER: string[] = [...PROJECT_STATUSES, 'completed'];
+
+function hubStatusMeta(status: string): { label: string; color: string } {
+  if (status === 'completed') return { label: 'Completed', color: '#0D9488' };
+  const meta = STATUS_META[status as ProjectStatus];
+  return meta ? { label: meta.label, color: meta.color } : { label: status, color: '#94A3B8' };
+}
+
+function hubProjectToProject(p: HubProject, district: District | undefined): Project {
+  return {
+    id: p.id,
+    code: p.code,
+    name: p.name,
+    districtId: district?.id ?? p.districtSlug,
+    districtSlug: p.districtSlug,
+    districtName: district?.name ?? p.districtName,
+    districtShortCode: district?.shortCode ?? p.districtSlug.slice(0, 3).toUpperCase(),
+    contractor: p.contractor || null,
+    engineer: p.engineer || null,
+    projectType: p.projectType || null,
+    budgetAllocated: p.budgetAllocated,
+    budgetUtilised: p.budgetUtilised,
+    physicalProgress: p.physicalProgress,
+    financialProgress: p.financialProgress,
+    status: PROJECT_STATUSES.includes(p.status as ProjectStatus) ? (p.status as ProjectStatus) : 'monitoring',
+    coverPhotoUrl: p.coverPhotoUrl ?? null,
+    startDate: p.startDate || null,
+    endDate: p.endDate || null,
+    updatedAt: p.updatedAt,
+    createdAt: p.createdAt,
+    photoCount: p.inspectionPhotos?.length ?? 0,
+  };
+}
+
 export const getOverviewSummary = cache(async function getOverviewSummary(
   user: SessionUser,
 ): Promise<OverviewSummary | null> {
@@ -434,6 +469,17 @@ export const getOverviewSummary = cache(async function getOverviewSummary(
   const total = rows.length;
   const active = rows.filter((r) => ACTIVE_STATUSES.includes(normalizeStatus(r.status) as ProjectStatus)).length;
   const now = new Date();
+
+  // Real scheme records live in the hub store; Supabase project tables may be empty.
+  const hubYear = now.getFullYear();
+  const monthEnd = new Date(hubYear, now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const scopedSlugs = new Set(scopedDistricts.map((d) => d.slug.toLowerCase()));
+  const districtBySlug = new Map(districts.map((d) => [d.slug.toLowerCase(), d]));
+  const hubProjects = getHubProjects().filter((p) => scopedSlugs.has(p.districtSlug.toLowerCase()));
+  const hubYearProjects = hubProjects.filter(
+    (p) => p.year === hubYear && new Date(p.startDate).getTime() <= monthEnd.getTime(),
+  );
+
   const quarterStart = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
   const newThisQuarter = rows.filter((r) => new Date(r.created_at) >= quarterStart).length;
 
@@ -480,30 +526,35 @@ export const getOverviewSummary = cache(async function getOverviewSummary(
     }
   }
 
-  // Budget by district.
+  // Budget by district for the current programme year.
   const budgetByDistrict = scopedDistricts.map((d) => {
-    const dr = rows.filter((r) => r.district_id === d.id);
-    const a = dr.reduce((s, r) => s + (Number(r.budget_allocated) || 0), 0);
-    const u = dr.reduce((s, r) => s + (Number(r.budget_utilised) || 0), 0);
+    const dp = hubYearProjects.filter((p) => p.districtSlug.toLowerCase() === d.slug.toLowerCase());
     return {
       districtId: d.id, slug: d.slug, name: d.name, shortCode: d.shortCode,
-      allocated: a, utilised: u, projectCount: dr.length,
+      allocated: dp.reduce((s, p) => s + (Number(p.budgetAllocated) || 0), 0),
+      utilised: dp.reduce((s, p) => s + (Number(p.budgetUtilised) || 0), 0),
+      projectCount: dp.length,
     };
   });
 
-  // Status breakdown.
-  const statusCounts = new Map<string, number>();
-  for (const r of rows) {
-    const s = normalizeStatus(r.status);
-    statusCounts.set(s, (statusCounts.get(s) ?? 0) + 1);
+  // Status breakdown for the current programme year.
+  const hubStatusCounts = new Map<string, number>();
+  for (const p of hubYearProjects) {
+    hubStatusCounts.set(p.status, (hubStatusCounts.get(p.status) ?? 0) + 1);
   }
-  const statusBreakdown = PROJECT_STATUSES
-    .filter((s) => statusCounts.has(s))
-    .map((s) => ({
-      status: s,
-      count: statusCounts.get(s) ?? 0,
-      pct: total ? ((statusCounts.get(s) ?? 0) / total) * 100 : 0,
-    }));
+  const statusBreakdown = HUB_STATUS_ORDER
+    .filter((s) => hubStatusCounts.has(s))
+    .map((s) => {
+      const meta = hubStatusMeta(s);
+      const count = hubStatusCounts.get(s) ?? 0;
+      return {
+        status: s,
+        label: meta.label,
+        color: meta.color,
+        count,
+        pct: hubYearProjects.length ? (count / hubYearProjects.length) * 100 : 0,
+      };
+    });
 
   const activeByDistrict = scopedDistricts.map((d) => ({
     slug: d.slug,
@@ -564,24 +615,85 @@ export const getOverviewSummary = cache(async function getOverviewSummary(
     };
   }));
 
-  // Ongoing projects: top N by budget.
-  const topN = 5;
-  const { projects: ongoingProjects, total: ongoingTotal } = await listProjects({
-    user, limit: topN, sort: 'budget',
-  });
+  // Ongoing projects: current-year works ordered by allocation.
+  const ongoingAll = hubYearProjects
+    .filter((p) => p.status !== 'completed')
+    .sort((a, b) => b.budgetAllocated - a.budgetAllocated);
+  const ongoingTotal = ongoingAll.length;
+  const ongoingProjects = ongoingAll
+    .slice(0, 5)
+    .map((p) => hubProjectToProject(p, districtBySlug.get(p.districtSlug.toLowerCase())));
 
   const [{ count: pendingAccounts }, { count: pendingProgress }] = await Promise.all([
     admin.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending').is('deleted_at', null).then((r) => ({ count: r.count ?? 0 })),
     admin.from('progress_updates').select('id', { count: 'exact', head: true }).eq('state', 'pending').then((r) => ({ count: r.count ?? 0 })),
   ]);
 
-  const recentActivity = await listActivity({ user, limit: 10 });
+  const hubProjectById = new Map(hubProjects.map((p) => [p.id, p]));
+  const hubActivity: ActivityEvent[] = [
+    ...getAllProgressLogs()
+      .filter((l) => hubProjectById.has(l.projectId))
+      .map((l) => {
+        const p = hubProjectById.get(l.projectId)!;
+        return {
+          id: `log-${l.id}`, projectId: l.projectId, projectCode: p.code, districtId: null,
+          actorName: l.submittedByName || l.submittedBy || null, kind: 'progress',
+          title: `${p.name} reported ${Math.round(l.physicalProgress)}% physical progress`,
+          detail: l.remarks || null, link: `/overview/projects/${l.projectId}`, createdAt: l.createdAt,
+        };
+      }),
+    ...hubProjects.map((p) => ({
+      id: `hub-${p.id}`, projectId: p.id, projectCode: p.code, districtId: null,
+      actorName: p.lastUpdatedBy ?? null, kind: 'progress',
+      title: `${p.name} — ${Math.round(p.physicalProgress)}% complete`,
+      detail: p.remarks ?? null, link: `/overview/projects/${p.id}`, createdAt: p.updatedAt,
+    })),
+  ];
+  const recentActivity = [...hubActivity, ...(await listActivity({ user, limit: 10 }))]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 10);
 
   const fy = await getSetting('fiscal_year');
+
+  // Year KPI cards read the hub store so they reflect the schemes officers maintain.
+  const hubCards = getDistrictCards(now);
+  const yearByDistrict = scopedDistricts.map((d) => {
+    const card = hubCards.find((c) => c.slug.toLowerCase() === d.slug.toLowerCase());
+    return {
+      slug: d.slug,
+      name: d.name,
+      shortCode: d.shortCode,
+      totalProjects: card?.totalProjects ?? 0,
+      activeProjects: card?.activeSchemesCount ?? 0,
+      allocated: card?.allocatedAmount ?? 0,
+      utilised: card?.utilisedAmount ?? 0,
+      physicalPct: card?.physicalPct ?? 0,
+      financialPct: card?.financialPct ?? 0,
+    };
+  });
+  const yearTotals = yearByDistrict.reduce(
+    (acc, d) => ({
+      totalProjects: acc.totalProjects + d.totalProjects,
+      activeProjects: acc.activeProjects + d.activeProjects,
+      allocated: acc.allocated + d.allocated,
+      utilised: acc.utilised + d.utilised,
+    }),
+    { totalProjects: 0, activeProjects: 0, allocated: 0, utilised: 0 },
+  );
 
   return {
     fiscalYear: typeof fy?.label === 'string' ? fy.label : 'FY 2026/27',
     generatedAt: now.toISOString(),
+    yearStats: {
+      year: hubYear,
+      fiscalLabel: `FY ${hubYear}`,
+      byDistrict: yearByDistrict,
+      totals: {
+        ...yearTotals,
+        activePct: yearTotals.totalProjects > 0 ? (yearTotals.activeProjects / yearTotals.totalProjects) * 100 : 0,
+        utilisedPct: yearTotals.allocated > 0 ? (yearTotals.utilised / yearTotals.allocated) * 100 : 0,
+      },
+    },
     kpis: {
       totalProjects: total,
       newThisQuarter,
@@ -607,9 +719,19 @@ export const getOverviewSummary = cache(async function getOverviewSummary(
 });
 
 function emptySummary(user: SessionUser): OverviewSummary {
+  const year = new Date().getFullYear();
   return {
     fiscalYear: 'FY 2026/27',
     generatedAt: new Date().toISOString(),
+    yearStats: {
+      year,
+      fiscalLabel: `FY ${year}`,
+      byDistrict: [],
+      totals: {
+        totalProjects: 0, activeProjects: 0, activePct: 0,
+        allocated: 0, utilised: 0, utilisedPct: 0,
+      },
+    },
     kpis: {
       totalProjects: 0, newThisQuarter: 0, activeProjects: 0, activePctOfPipeline: 0,
       activeByDistrict: [], budgetUtilisedPct: 0, budgetUtilisedAmount: 0,

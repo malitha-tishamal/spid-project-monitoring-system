@@ -1,17 +1,11 @@
 'use client';
 
 import {
-  BellRing,
-  ClipboardCheck,
-  Database,
-  FolderKanban,
-  Landmark,
   LayoutDashboard,
   LogOut,
   MapPin,
   Settings,
   ShieldCheck,
-  UploadCloud,
   Users,
   X,
   type LucideIcon,
@@ -32,8 +26,7 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 type NavItem = {
   label: string;
   icon: LucideIcon;
-  href?: string;
-  soon?: boolean;
+  href: string;
   badge?: 'pending';
 };
 
@@ -45,20 +38,13 @@ type NavGroup = {
 const ADMIN_NAV: NavGroup[] = [
   {
     heading: 'Provincial Command',
-    items: [
-      { label: 'Overview', href: '/admin/dashboard', icon: LayoutDashboard },
-      { label: 'Project Registry', icon: FolderKanban, soon: true },
-      { label: 'Field Inspections', icon: ClipboardCheck, soon: true },
-      { label: 'Budget & Finance', icon: Landmark, soon: true },
-    ],
+    items: [{ label: 'Overview', href: '/admin/dashboard', icon: LayoutDashboard }],
   },
   {
     heading: 'Records & Assurance',
     items: [
-      { label: 'Digital Asset Vault', icon: Database, soon: true },
       { label: 'User Management', href: '/admin/users', icon: Users, badge: 'pending' },
       { label: 'Security Logs', href: '/admin/audit-log', icon: ShieldCheck },
-      { label: 'Notifications', icon: BellRing, soon: true },
     ],
   },
 ];
@@ -66,20 +52,7 @@ const ADMIN_NAV: NavGroup[] = [
 const OFFICER_NAV: NavGroup[] = [
   {
     heading: 'Field Operations',
-    items: [
-      { label: 'My Dashboard', href: '/officer/dashboard', icon: LayoutDashboard },
-      { label: 'Assigned Projects', icon: FolderKanban, soon: true },
-      { label: 'Site Visits', icon: MapPin, soon: true },
-      { label: 'Asset Uploads', icon: UploadCloud, soon: true },
-    ],
-  },
-  {
-    heading: 'Reporting',
-    items: [
-      { label: 'Field Reports', icon: ClipboardCheck, soon: true },
-      { label: 'Notifications', icon: BellRing, soon: true },
-      { label: 'Preferences', icon: Settings, soon: true },
-    ],
+    items: [{ label: 'My Dashboard', href: '/officer/dashboard', icon: LayoutDashboard }],
   },
 ];
 
@@ -179,56 +152,39 @@ export function Sidebar({ user, open, onClose, pendingCount = 0 }: SidebarProps)
                   const active = item.href === pathname;
                   const Icon = item.icon;
 
-                  if (item.href && !item.soon) {
-                    return (
-                      <li key={item.label}>
-                        <Link
-                          href={item.href}
-                          className={cn(
-                            'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-bold transition-all',
-                            active
-                              ? 'bg-primary-600 text-white shadow-glow'
-                              : 'text-slate-900 hover:bg-slate-100 hover:text-black dark:text-slate-100 dark:hover:bg-slate-800 dark:hover:text-white',
-                          )}
-                          aria-current={active ? 'page' : undefined}
-                        >
-                          <Icon
-                            className={cn(
-                              'h-4 w-4 shrink-0',
-                              active ? 'text-white' : 'text-slate-700 dark:text-slate-300',
-                            )}
-                            strokeWidth={active ? 2.4 : 2}
-                          />
-                          <span className="truncate">{item.label}</span>
-                          {item.badge === 'pending' && pendingCount > 0 ? (
-                            <span
-                              className={cn(
-                                'ml-auto inline-flex min-w-[20px] justify-center rounded-full px-2 text-[9.5px] font-extrabold leading-[18px]',
-                                active
-                                  ? 'bg-white/25 text-white'
-                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-500/25 dark:text-amber-200',
-                              )}
-                            >
-                              {pendingCount}
-                            </span>
-                          ) : null}
-                        </Link>
-                      </li>
-                    );
-                  }
-
                   return (
                     <li key={item.label}>
-                      <span
-                        title="Available in a future release"
-                        className="flex cursor-default items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-slate-800 dark:text-slate-200"
+                      <Link
+                        href={item.href}
+                        className={cn(
+                          'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-bold transition-all',
+                          active
+                            ? 'bg-primary-600 text-white shadow-glow'
+                            : 'text-slate-900 hover:bg-slate-100 hover:text-black dark:text-slate-100 dark:hover:bg-slate-800 dark:hover:text-white',
+                        )}
+                        aria-current={active ? 'page' : undefined}
                       >
-                        <Icon className="h-4 w-4 shrink-0 text-slate-700 dark:text-slate-300" strokeWidth={2} />
+                        <Icon
+                          className={cn(
+                            'h-4 w-4 shrink-0',
+                            active ? 'text-white' : 'text-slate-700 dark:text-slate-300',
+                          )}
+                          strokeWidth={active ? 2.4 : 2}
+                        />
                         <span className="truncate">{item.label}</span>
-                        <span className="ml-auto rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.08em] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          Soon
-                        </span>
-                      </span>
+                        {item.badge === 'pending' && pendingCount > 0 ? (
+                          <span
+                            className={cn(
+                              'ml-auto inline-flex min-w-[20px] justify-center rounded-full px-2 text-[9.5px] font-extrabold leading-[18px]',
+                              active
+                                ? 'bg-white/25 text-white'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-500/25 dark:text-amber-200',
+                            )}
+                          >
+                            {pendingCount}
+                          </span>
+                        ) : null}
+                      </Link>
                     </li>
                   );
                 })}

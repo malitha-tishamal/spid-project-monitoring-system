@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight, CheckCircle2, ChevronRight,
-  Clock3, Database, FolderKanban, HardHat, Landmark, RefreshCw,
+  Clock3, HardHat, Landmark, MapPin, RefreshCw,
   ShieldCheck, UserCheck,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 
 const POLL_MS = 60_000;
 
-function useSummary(initial: OverviewSummary | null, basePath: string) {
+function useSummary(initial: OverviewSummary | null) {
   const [data, setData] = useState(initial);
   const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ function useSummary(initial: OverviewSummary | null, basePath: string) {
   const refresh = useCallback(async (silent = true) => {
     if (!silent) setLoading(true);
     try {
-      const res = await fetch(`${basePath}/api/monitoring/overview`, { cache: 'no-store' });
+      const res = await fetch('/api/monitoring/overview', { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       setData(await res.json());
       setUpdatedAt(new Date());
@@ -46,7 +46,7 @@ function useSummary(initial: OverviewSummary | null, basePath: string) {
     } finally {
       setLoading(false);
     }
-  }, [basePath]);
+  }, []);
 
   useEffect(() => {
     timer.current = setInterval(() => void refresh(true), POLL_MS);
@@ -81,7 +81,7 @@ export function OverviewDashboard({
   initial, user, basePath,
 }: { initial: OverviewSummary | null; user: SessionUser; basePath: string }) {
   const router = useRouter();
-  const { data, loading, error, updatedAt, refresh } = useSummary(initial, basePath);
+  const { data, loading, error, updatedAt, refresh } = useSummary(initial);
   const [progressTarget, setProgressTarget] = useState<Project | null>(null);
 
   if (!data) {
@@ -95,7 +95,6 @@ export function OverviewDashboard({
     );
   }
 
-  const { kpis } = data;
   const projectPath = (id: string) => `${basePath}/overview/projects/${id}`;
 
   return (
@@ -106,7 +105,7 @@ export function OverviewDashboard({
             Provincial Overview
           </h1>
           <p className="mt-1 max-w-[620px] text-xs leading-relaxed text-portal-subtext sm:text-[13px]">
-            Consolidated monitoring of irrigation projects, field operations and digital assets across{' '}
+            Consolidated monitoring of irrigation projects and field operations across{' '}
             {data.districts.map((d) => d.name).join(', ') || 'the province'}.
           </p>
         </div>
@@ -126,31 +125,42 @@ export function OverviewDashboard({
         </div>
       </header>
 
-      {/* KPI cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Link href={`${basePath}/overview/projects?status=all`} className="block rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-          <StatCard label="Total Projects" value={formatNumber(kpis.totalProjects)}
-            detail={kpis.newThisQuarter > 0 ? `+${kpis.newThisQuarter} this quarter` : 'Registered projects'}
-            delta={`Across ${data.districts.length} districts`} deltaTone="flat"
-            icon={<FolderKanban className="h-4 w-4" strokeWidth={1.8} />} accent="primary" />
-        </Link>
+      {/* Year KPIs, calculated from the live district hub records */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-[13px] font-extrabold uppercase tracking-[0.12em] text-portal-subtext">
+            Total Projects · {data.yearStats.fiscalLabel}
+          </h2>
+          <span className="text-[11px] font-semibold text-portal-muted">
+            {formatNumber(data.yearStats.totals.totalProjects)} scheme{data.yearStats.totals.totalProjects === 1 ? '' : 's'} registered across {data.yearStats.byDistrict.length} district{data.yearStats.byDistrict.length === 1 ? '' : 's'}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {data.yearStats.byDistrict.map((d, i) => (
+            <Link key={d.slug} href={`${basePath}/overview/districts/${d.slug}`}
+              className="block rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+              <StatCard label={`${d.name} District`} value={formatNumber(d.totalProjects)}
+                detail={`${formatNumber(d.activeProjects)} active · ${formatLkr(d.allocated)} allocated`}
+                delta={data.yearStats.fiscalLabel} deltaTone="flat"
+                icon={<MapPin className="h-4 w-4" strokeWidth={1.8} />}
+                accent={(['primary', 'secondary', 'tertiary'] as const)[i % 3]} />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Link href={`${basePath}/overview/projects?status=active`} className="block rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-          <StatCard label="Active Construction" value={formatNumber(kpis.activeProjects)}
-            detail={kpis.activeByDistrict.map((d) => `${d.count} ${d.shortCode}`).join(' · ') || 'No active works'}
-            delta={`${kpis.activePctOfPipeline.toFixed(0)}% of pipeline`} deltaTone="flat"
+          <StatCard label="Active Construction" value={formatNumber(data.yearStats.totals.activeProjects)}
+            detail={`${formatNumber(data.yearStats.totals.totalProjects - data.yearStats.totals.activeProjects)} completed · ${data.yearStats.fiscalLabel}`}
+            delta={`${data.yearStats.totals.activePct.toFixed(0)}% of pipeline`} deltaTone="flat"
             icon={<HardHat className="h-4 w-4" strokeWidth={1.8} />} accent="secondary" />
         </Link>
         <Link href={`${basePath}/overview/districts`} className="block rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-          <StatCard label="Budget Utilisation" value={kpis.budgetUtilisedPct.toFixed(1)} unit="%"
-            detail={`${formatLkr(kpis.budgetUtilisedAmount)} of ${formatLkr(kpis.budgetAllocatedAmount)}`}
-            delta={kpis.budgetDeltaPct !== null ? `${kpis.budgetDeltaPct >= 0 ? '+' : ''}${kpis.budgetDeltaPct.toFixed(1)}% MoM` : 'No data yet'}
+          <StatCard label="Budget Utilisation" value={data.yearStats.totals.utilisedPct.toFixed(1)} unit="%"
+            detail={`${formatLkr(data.yearStats.totals.utilised)} of ${formatLkr(data.yearStats.totals.allocated)}`}
+            delta={`${data.yearStats.fiscalLabel} allocation`} deltaTone="flat"
             icon={<Landmark className="h-4 w-4" strokeWidth={1.8} />} accent="tertiary" />
-        </Link>
-        <Link href={`${basePath}/overview/projects`} className="block rounded-2xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-          <StatCard label="Digital Assets" value={formatNumber(kpis.digitalAssets)}
-            detail={`${formatNumber(kpis.assetsAddedThisMonth)} added this month`}
-            delta={`${kpis.assetsVerifiedPct.toFixed(0)}% verified`} deltaTone="flat"
-            icon={<Database className="h-4 w-4" strokeWidth={1.8} />} accent="neutral" />
         </Link>
       </section>
 
@@ -159,7 +169,7 @@ export function OverviewDashboard({
 
       {/* Charts */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Panel title="Budget Allocation vs Utilisation" subtitle={`${data.fiscalYear} · by district`} className="xl:col-span-2">
+        <Panel title="Budget Allocation vs Utilisation" subtitle={`${data.yearStats.fiscalLabel} · by district`} className="xl:col-span-2">
           <BudgetChart
             data={data.budgetByDistrict.map((d) => ({
               district: d.name,
@@ -168,12 +178,12 @@ export function OverviewDashboard({
             }))}
           />
         </Panel>
-        <Panel title="Project Status" subtitle={`${formatNumber(kpis.totalProjects)} registered projects`}>
+        <Panel title="Project Status" subtitle={`${formatNumber(data.yearStats.totals.totalProjects)} registered project${data.yearStats.totals.totalProjects === 1 ? '' : 's'}`}>
           <StatusDonut
             data={data.statusBreakdown.map((s) => ({
-              label: STATUS_META[s.status]?.label ?? s.status,
+              label: s.label,
               value: s.count,
-              color: STATUS_META[s.status]?.color ?? '#94A3B8',
+              color: s.color,
             }))}
           />
         </Panel>

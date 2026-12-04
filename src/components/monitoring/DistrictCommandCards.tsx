@@ -279,6 +279,14 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
                     <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-extrabold tracking-wider text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                       {card.activeSchemesText}
                     </span>
+                    {card.period ? (
+                      <span
+                        title={`Metrics calculated from projects registered for ${card.period.monthLabel} ${card.period.year}`}
+                        className="rounded border border-primary-200 bg-primary-50 px-2 py-0.5 font-mono text-[10px] font-extrabold tracking-wider text-primary-700 dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-300"
+                      >
+                        {card.period.label}
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -384,6 +392,11 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
                       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
                       <p className="text-[11px] font-bold leading-snug">{card.alert.text}</p>
                     </div>
+                  ) : card.alert.type === 'on_track' ? (
+                    <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 p-2.5 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <p className="text-[11px] font-bold leading-snug">{card.alert.text}</p>
+                    </div>
                   ) : (
                     <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50/90 p-2.5 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300">
                       <Bell className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />
@@ -398,15 +411,21 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
                     KEY ACTIVE SCHEMES:
                   </p>
                   <ul className="mt-1.5 space-y-1">
-                    {card.keyActiveSchemes.map((scheme, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300"
-                      >
-                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                        <span className="leading-snug">{scheme}</span>
+                    {card.keyActiveSchemes.length === 0 ? (
+                      <li className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        No schemes registered for {card.period ? `FY ${card.period.year}` : 'this period'}.
                       </li>
-                    ))}
+                    ) : (
+                      card.keyActiveSchemes.map((scheme, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300"
+                        >
+                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                          <span className="leading-snug">{scheme}</span>
+                        </li>
+                      ))
+                    )}
                   </ul>
                 </div>
               </div>
@@ -646,7 +665,12 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
                   </h4>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                  These metrics update automatically whenever schemes are added or progress is entered by officers:
+                  {editingCard.period ? (
+                    <span className="font-extrabold text-primary-800 dark:text-primary-300">
+                      Period: FY {editingCard.period.year} · {editingCard.period.monthLabel}.{' '}
+                    </span>
+                  ) : null}
+                  These metrics are recalculated from schemes registered for this period whenever projects or progress are entered by officers:
                 </p>
 
                 <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -684,59 +708,22 @@ export function DistrictCommandCards({ user, basePath }: DistrictCommandCardsPro
                     Active Schemes Preview:
                   </p>
                   <ul className="mt-1 space-y-0.5">
-                    {editingCard.keyActiveSchemes.map((s, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-200"
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        <span>{s}</span>
+                    {editingCard.keyActiveSchemes.length === 0 ? (
+                      <li className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        No schemes registered for this period.
                       </li>
-                    ))}
+                    ) : (
+                      editingCard.keyActiveSchemes.map((s, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-200"
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          <span>{s}</span>
+                        </li>
+                      ))
+                    )}
                   </ul>
-                </div>
-              </div>
-
-              {/* Alert Banner Note */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                    Alert Banner Note
-                  </label>
-                  <input
-                    type="text"
-                    value={editingCard.alert.text}
-                    onChange={(e) =>
-                      setEditingCard({
-                        ...editingCard,
-                        alert: { ...editingCard.alert, text: e.target.value },
-                      })
-                    }
-                    className="mt-1 h-9 w-full rounded-xl border border-slate-300 bg-portal-input px-3 text-xs font-bold text-slate-900 outline-none focus:border-primary-500 dark:border-slate-700 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                    Alert Tone
-                  </label>
-                  <select
-                    value={editingCard.alert.type}
-                    onChange={(e) =>
-                      setEditingCard({
-                        ...editingCard,
-                        alert: {
-                          ...editingCard.alert,
-                          type: e.target.value as 'delayed' | 'flagged' | 'on_track',
-                        },
-                      })
-                    }
-                    className="mt-1 h-9 w-full rounded-xl border border-slate-300 bg-portal-input px-3 text-xs font-bold text-slate-900 outline-none focus:border-primary-500 dark:border-slate-700 dark:text-white"
-                  >
-                    <option value="delayed">Delayed (Red alert with bell)</option>
-                    <option value="flagged">Flagged / Review (Light blue with info)</option>
-                    <option value="on_track">On Track (Emerald tone)</option>
-                  </select>
                 </div>
               </div>
 

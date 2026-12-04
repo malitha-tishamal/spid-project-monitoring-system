@@ -122,9 +122,34 @@ export type ActivityEvent = {
   createdAt: string;
 };
 
+export type YearDistrictStats = {
+  slug: string;
+  name: string;
+  shortCode: string;
+  totalProjects: number;
+  activeProjects: number;
+  allocated: number;
+  utilised: number;
+  physicalPct: number;
+  financialPct: number;
+};
+
 export type OverviewSummary = {
   fiscalYear: string;
   generatedAt: string;
+  yearStats: {
+    year: number;
+    fiscalLabel: string;
+    byDistrict: YearDistrictStats[];
+    totals: {
+      totalProjects: number;
+      activeProjects: number;
+      activePct: number;
+      allocated: number;
+      utilised: number;
+      utilisedPct: number;
+    };
+  };
   kpis: {
     totalProjects: number;
     newThisQuarter: number;
@@ -148,7 +173,7 @@ export type OverviewSummary = {
     utilised: number;
     projectCount: number;
   }[];
-  statusBreakdown: { status: ProjectStatus; count: number; pct: number }[];
+  statusBreakdown: { status: string; label: string; color: string; count: number; pct: number }[];
   districts: (District & {
     projectCount: number;
     activeCount: number;
